@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { list, remove, save } from '@/api/records'
 import { useAuthStore } from '@/stores/auth'
@@ -8,7 +8,16 @@ import { useToday } from '@/composables/useToday'
 import { usePage } from '@/composables/usePage'
 import { formatDate, nextAnniversary } from '@/utils/dates'
 import { confirmDelete, errorText, notifyError, success } from '@/lib/feedback'
-import type { Anniversary, Travel, Wish } from '@/types/models'
+import type { Anniversary, Travel, TravelLocation, Wish } from '@/types/models'
+import { allTravelLocations } from '@/api/travels'
+import {
+  cityFootprints,
+  locationDescription,
+  locationFields,
+  travelLocation,
+  type CityFootprint,
+  type TravelVisit,
+} from '@/utils/travel'
 import AppIcon from '@/components/AppIcon.vue'
 import AppModal from '@/components/AppModal.vue'
 import PageState from '@/components/PageState.vue'
@@ -16,6 +25,8 @@ import PaginationBar from '@/components/PaginationBar.vue'
 import PhotoPicker from '@/components/PhotoPicker.vue'
 import PhotoImage from '@/components/PhotoImage.vue'
 import RecordLinkPicker from '@/components/RecordLinkPicker.vue'
+const CityLocationPicker = defineAsyncComponent(() => import('@/components/CityLocationPicker.vue'))
+const TravelFootprintMap = defineAsyncComponent(() => import('@/components/TravelFootprintMap.vue'))
 const route = useRoute(),
   auth = useAuthStore(),
   space = useSpaceStore()
@@ -47,10 +58,47 @@ type Row = Anniversary | Travel | Wish
 const page = ref(0),
   count = ref(0),
   rows = ref<Row[]>([])
+const mapVisits = ref<TravelVisit[]>([]),
+  mapLoading = ref(true),
+  mapError = ref('')
+const selectedCity = ref<CityFootprint | null>(null)
+const footprints = computed(() => cityFootprints(mapVisits.value, currentDate.value))
+const unlocatedCount = computed(() => mapVisits.value.filter((row) => !travelLocation(row)).length)
+const plannedCount = computed(
+  () =>
+    mapVisits.value.filter((row) => row.event_date > currentDate.value && travelLocation(row))
+      .length,
+)
+let mapRequest = 0
+async function loadMap() {
+  if (table.value !== 'travels') return
+  const token = ++mapRequest
+  mapLoading.value = true
+  mapError.value = ''
+  try {
+    const visits = await allTravelLocations()
+    if (token !== mapRequest) return
+    mapVisits.value = visits
+    if (
+      selectedCity.value &&
+      !footprints.value.some((city) => city.key === selectedCity.value!.key)
+    )
+      selectedCity.value = null
+  } catch (error) {
+    if (token === mapRequest)
+      mapError.value = ['42703', 'PGRST204'].includes((error as { code?: string })?.code || '')
+        ? '请先执行 006 旅行位置迁移脚本，再加载足迹地图。'
+        : errorText(error)
+  } finally {
+    if (token === mapRequest) mapLoading.value = false
+  }
+}
+onMounted(loadMap)
 const { loading, error, reload } = usePage(async () => {
   const result = await list(table.value, {
     page: page.value,
     order: table.value === 'wishes' ? 'created_at' : 'event_date',
+    location: table.value === 'travels' ? selectedCity.value?.location : undefined,
   })
   rows.value = result.rows
   count.value = result.count
@@ -58,6 +106,11 @@ const { loading, error, reload } = usePage(async () => {
 function changePage(next: number) {
   page.value = next
   void reload()
+}
+async function filterCity(city: CityFootprint | null) {
+  selectedCity.value = city
+  page.value = 0
+  await reload()
 }
 const birthdayRows = computed(() =>
   space.profiles.flatMap((p) =>
@@ -78,6 +131,7 @@ const defaults = () => ({
   event_date: currentDate.value,
   yearly: true,
   place: '',
+  location: null as TravelLocation | null,
   album_id: null as string | null,
   diary_id: null as string | null,
   target_date: '',
@@ -98,7 +152,12 @@ function edit(row?: Row) {
     if ('event_date' in row) form.event_date = row.event_date
     if ('yearly' in row) form.yearly = row.yearly
     if ('place' in row)
-      Object.assign(form, { place: row.place, album_id: row.album_id, diary_id: row.diary_id })
+      Object.assign(form, {
+        place: row.place,
+        location: travelLocation(row),
+        album_id: row.album_id,
+        diary_id: row.diary_id,
+      })
     if ('target_date' in row)
       Object.assign(form, {
         target_date: row.target_date || '',
@@ -108,6 +167,12 @@ function edit(row?: Row) {
   }
   formError.value = ''
   open.value = true
+}
+function setCity(location: TravelLocation | null) {
+  const previous = form.location
+  form.location = location
+  if (location && (!form.place || form.place === previous?.city_name))
+    form.place = location.city_name
 }
 async function submit() {
   if (busy.value) return
@@ -128,6 +193,7 @@ async function submit() {
           place: form.place.trim(),
           album_id: form.album_id,
           diary_id: form.diary_id,
+          ...locationFields(form.location),
         },
         id,
       )
@@ -143,8 +209,12 @@ async function submit() {
         id,
       )
     open.value = false
-    if (!id) page.value = 0
+    if (!id) {
+      page.value = 0
+      selectedCity.value = null
+    }
     success()
+    await loadMap()
     await reload()
   } catch (e) {
     formError.value = errorText(e)
@@ -159,6 +229,7 @@ async function drop(row: Row) {
     await remove(table.value, row.id)
     if (rows.value.length === 1 && page.value) page.value--
     success('已删除')
+    await loadMap()
     await reload()
   } catch (e) {
     notifyError(e)
@@ -188,6 +259,45 @@ function own(row: Row) {
       <h1>{{ label.title }}</h1>
       <button class="btn" @click="edit()"><AppIcon name="plus" />添加{{ label.add }}</button>
     </header>
+    <section v-if="table === 'travels'" class="card stack travel-map-card">
+      <div class="section-head">
+        <h2>我们的足迹</h2>
+        <span v-if="!mapLoading && !mapError" class="muted"
+          >点亮 {{ footprints.length }} 座城市 · {{ mapVisits.length }} 条旅行</span
+        >
+      </div>
+      <PageState :loading="mapLoading" :error="mapError" @retry="loadMap" />
+      <template v-if="!mapLoading && !mapError">
+        <TravelFootprintMap
+          :points="footprints"
+          :selected="selectedCity?.key"
+          @select="filterCity"
+        />
+        <div v-if="footprints.length" class="city-shortcuts" role="group" aria-label="已点亮城市">
+          <button
+            v-for="city in footprints"
+            :key="city.key"
+            type="button"
+            class="btn secondary"
+            :aria-pressed="selectedCity?.key === city.key"
+            @click="filterCity(city)"
+          >
+            {{ city.location.city_name }}<small>{{ city.visits }} 次</small>
+          </button>
+        </div>
+        <div v-if="unlocatedCount" class="toolbar">
+          <small>{{ unlocatedCount }} 条记录还未设置地图城市，可在下方记录中补充位置。</small>
+        </div>
+        <small v-if="plannedCount">{{ plannedCount }} 条未来行程将在旅行日期到达后点亮。</small>
+        <p v-if="!footprints.length" class="muted">
+          添加旅行记录并选择城市，就能在这里点亮去过的地方。
+        </p>
+      </template>
+    </section>
+    <div v-if="table === 'travels' && selectedCity" class="toolbar city-filter">
+      <strong>{{ locationDescription(selectedCity.location) }}的旅行</strong
+      ><button class="btn secondary" type="button" @click="filterCity(null)">查看全部城市</button>
+    </div>
     <div v-if="table === 'anniversaries' && birthdayRows.length" class="card stack birthday-card">
       <h2>对方的生日</h2>
       <div v-for="p in birthdayRows" :key="p.id" class="toolbar">
@@ -215,6 +325,13 @@ function own(row: Row) {
           <p v-if="'place' in row" class="muted">
             {{ row.place }} · {{ formatDate(row.event_date) }}
           </p>
+          <small v-if="'place' in row && row.city_name"
+            >地图城市 · {{ row.city_name
+            }}<template v-if="row.city_region && row.city_region !== row.city_name">
+              · {{ row.city_region }}</template
+            ></small
+          >
+          <small v-else-if="'place' in row">尚未设置地图位置</small>
           <p v-if="'target_date' in row" class="muted">
             {{ row.completed_at ? '完成于 ' + formatDate(row.completed_at) : '待完成'
             }}<span v-if="row.target_date"> · 目标 {{ formatDate(row.target_date) }}</span>
@@ -255,7 +372,7 @@ function own(row: Row) {
             :disabled="busy"
             @click="edit(row)"
           >
-            编辑
+            {{ 'place' in row && !row.city_name ? '设置位置' : '编辑' }}
           </button>
           <button v-if="own(row)" class="btn danger" :disabled="busy" @click="drop(row)">
             删除
@@ -281,6 +398,12 @@ function own(row: Row) {
         <label v-if="table === 'travels'" class="field"
           >地点<input v-model="form.place" maxlength="200" required
         /></label>
+        <CityLocationPicker
+          v-if="table === 'travels'"
+          :model-value="form.location"
+          :place="form.place"
+          @update:model-value="setCity"
+        />
         <label v-if="table !== 'wishes'" class="field"
           >日期<input v-model="form.event_date" type="date" required
         /></label>
@@ -319,6 +442,27 @@ function own(row: Row) {
 .birthday-card {
   margin-bottom: 18px;
   gap: 8px;
+}
+.travel-map-card {
+  margin-bottom: 18px;
+  gap: 10px;
+}
+.travel-map-card .section-head {
+  margin-bottom: 0;
+}
+.city-filter {
+  margin-bottom: 18px;
+}
+.city-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 160px;
+  overflow: auto;
+}
+.city-shortcuts [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--tint);
 }
 .collection-list {
   list-style: none;

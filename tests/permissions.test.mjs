@@ -187,6 +187,46 @@ test('the migration preserves existing members and enforces permissions in Postg
   })
 
   await t.test(
+    'travel coordinates support old records while preserving owner-only writes',
+    async () => {
+      await as('authenticated', alice)
+      const [legacy] = await rows(
+        "insert into travels(title,place,event_date) values ('测试旧记录','原地点',current_date) returning id,latitude",
+      )
+      assert.equal(legacy.latitude, null)
+      await rows(
+        "update travels set city_id='ne:1159151605',city_name='上海',city_region='上海',country_code='CN',latitude=31.2184,longitude=121.43456 where id=$1",
+        [legacy.id],
+      )
+      await assert.rejects(rows('update travels set latitude=91 where id=$1', [legacy.id]), {
+        code: '23514',
+      })
+      await assert.rejects(rows('update travels set longitude=null where id=$1', [legacy.id]), {
+        code: '23514',
+      })
+      await as('authenticated', bob)
+      assert.equal(
+        (await rows('select city_name from travels where id=$1', [legacy.id]))[0].city_name,
+        '上海',
+      )
+      assert.deepEqual(
+        await rows("update travels set city_name='别的城市' where id=$1 returning id", [legacy.id]),
+        [],
+      )
+      assert.deepEqual(await rows('delete from travels where id=$1 returning id', [legacy.id]), [])
+      await as('authenticated', alice)
+      await rows(
+        'update travels set city_id=null,city_name=null,city_region=null,country_code=null,latitude=null,longitude=null where id=$1',
+        [legacy.id],
+      )
+      assert.equal(
+        (await rows('select place from travels where id=$1', [legacy.id]))[0].place,
+        '原地点',
+      )
+    },
+  )
+
+  await t.test(
     'sign-in alone, anonymous accounts, and removed members get no private data',
     async () => {
       await as('authenticated', outsider)

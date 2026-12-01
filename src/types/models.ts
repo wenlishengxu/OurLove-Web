@@ -58,6 +58,14 @@ export interface Memory extends BaseRecord {
   album_id: string | null
   diary_id: string | null
 }
+export interface TravelLocation {
+  city_id: string | null
+  city_name: string
+  city_region: string | null
+  country_code: string | null
+  latitude: number
+  longitude: number
+}
 export interface Travel extends BaseRecord {
   title: string
   place: string
@@ -65,6 +73,12 @@ export interface Travel extends BaseRecord {
   notes: string
   album_id: string | null
   diary_id: string | null
+  city_id: string | null
+  city_name: string | null
+  city_region: string | null
+  country_code: string | null
+  latitude: number | null
+  longitude: number | null
 }
 export interface Wish extends BaseRecord {
   title: string

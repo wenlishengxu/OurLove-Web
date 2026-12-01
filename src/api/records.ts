@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import type { BaseRecord, TableMap } from '@/types/models'
+import type { BaseRecord, TableMap, TravelLocation } from '@/types/models'
 type Table = keyof TableMap
 export async function list<T extends Table>(
   table: T,
@@ -12,6 +12,7 @@ export async function list<T extends Table>(
     date?: string
     status?: string
     month?: string
+    location?: TravelLocation
   } = {},
 ) {
   const { page = 0, size = 20, order = 'created_at', ascending = false } = options
@@ -28,6 +29,16 @@ export async function list<T extends Table>(
     )
   if (options.date) query = query.eq('diary_date', options.date)
   if (options.status) query = query.eq('status', options.status)
+  if (table === 'travels' && options.location) {
+    const location = options.location
+    query = location.city_id
+      ? query.eq('city_id', location.city_id)
+      : query
+          .is('city_id', null)
+          .eq('city_name', location.city_name)
+          .eq('latitude', location.latitude)
+          .eq('longitude', location.longitude)
+  }
   if (options.month) {
     const [y, m] = options.month.split('-').map(Number)
     query = query

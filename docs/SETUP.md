@@ -15,10 +15,13 @@
 3. `supabase/migrations/202612010003_journal_views.sql` 添加时间轴、搜索、日历计数和配图清理。
 4. `supabase/migrations/202612010004_journal_links.sql` 约束共同回忆和旅行只关联已发布日记。
 5. `supabase/migrations/202612010005_username_login.sql` 初始化登录用户名及权限，并添加登录频率限制。
+6. `supabase/migrations/202612010006_travel_locations.sql` 增加旅行地图城市及坐标字段，并延续原有作者权限。
 
 在 **Table Editor → profiles** 应看到两个成员资料。**site_settings** 应有一条默认记录。昵称、实际生日和纪念日由你们在网站填写。
 
 已经完成旧版部署时，仅需按[本次更新说明](USERNAME-LOGIN.md)执行 005 并部署新增登录函数。
+
+已经完成用户名登录更新时，地图功能只需执行 006，然后上传前端。步骤见[旅行地图说明](TRAVEL-MAP.md)。
 
 ## 3. 核对前端配置
 
