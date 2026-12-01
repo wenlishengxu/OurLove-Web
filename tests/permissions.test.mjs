@@ -48,6 +48,58 @@ test('the migration preserves existing members and enforces permissions in Postg
   let aliceDraft
   let bobDraft
 
+  await t.test(
+    'login aliases start from nicknames and only members can change their own',
+    async () => {
+      await as('authenticated', alice)
+      assert.deepEqual(await rows('select user_id,username from login_usernames'), [
+        { user_id: alice, username: '测试甲' },
+      ])
+      assert.equal(
+        (await rows("select set_login_username('  Ａlice_123  ') as name"))[0].name,
+        'alice_123',
+      )
+      assert.equal(
+        (await rows('select nickname from profiles where user_id=$1', [alice]))[0].nickname,
+        '测试甲',
+      )
+      await denied(rows("update login_usernames set username='other'"))
+      await as('authenticated', bob)
+      assert.deepEqual(await rows('select username from login_usernames'), [{ username: '测试乙' }])
+      await assert.rejects(rows("select set_login_username('ALICE_123')"), { code: '23505' })
+      await assert.rejects(rows("select set_login_username('test@example.test')"), {
+        code: '22023',
+      })
+      await assert.rejects(rows('select set_login_username(null)'), { code: '22023' })
+      await as('authenticated', outsider)
+      assert.deepEqual(await rows('select username from login_usernames'), [])
+      await denied(rows("select set_login_username('intruder')"))
+      await as('anon')
+      await denied(rows('select username from login_usernames'))
+      await denied(rows("select set_login_username('intruder')"))
+    },
+  )
+
+  await t.test(
+    'username login budgets persist across requests and reset with the time window',
+    async () => {
+      const ip = '1'.repeat(64),
+        username = 'a'.repeat(64)
+      await as('authenticated', alice)
+      await denied(rows('select claim_username_login_attempt($1,$2)', [ip, username]))
+      await as('service_role')
+      async function claim() {
+        return (await rows('select claim_username_login_attempt($1,$2) as ok', [ip, username]))[0]
+          .ok
+      }
+      for (let i = 0; i < 10; i++) assert.equal(await claim(), true)
+      assert.equal(await claim(), false)
+      await rows("update username_login_limits set bucket=bucket-interval '2 days'")
+      assert.equal(await claim(), true)
+      assert.equal((await rows('select count(*)::int as n from username_login_limits'))[0].n, 3)
+    },
+  )
+
   await t.test('members have profiles, immutable authors, and private drafts', async () => {
     await as('authenticated', alice)
     assert.equal(
@@ -151,6 +203,7 @@ test('the migration preserves existing members and enforces permissions in Postg
         'messages',
         'timeline_entries',
         'allowed_users',
+        'login_usernames',
       ]) {
         assert.deepEqual(await rows('select * from ' + relation), [], relation)
       }

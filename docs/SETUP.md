@@ -3,7 +3,7 @@
 ## 1. 核对账号和公开访问设置
 
 1. 在项目的 **Authentication → Users** 确认两个邮箱账号都存在，并复制两条对应的 User UID 供自己核对。
-2. 打开 **Table Editor → allowed_users**。确认每个 `user_id` 与对应的 Auth UID 相同，并保留自己设置的昵称。业务页面按 UUID 授权，邮箱和昵称只用于显示或登录。
+2. 打开 **Table Editor → allowed_users**。确认每个 `user_id` 与对应的 Auth UID 相同，并保留自己设置的昵称。业务页面按 UUID 授权，用户名登录沿用这两个 Auth 账号。
 3. 在 **Authentication → General Configuration** 或 **Sign In / Up** 找到 **Allow new users to sign up** 和 **Allow anonymous sign-ins**，两项均关闭。保留 Email 登录提供商。如果将来更换账号，请通过 **Authentication → Users → Add user** 创建，再由管理员更新白名单。这个页面无需开放公众注册。[Auth 配置说明](https://supabase.com/docs/guides/auth/general-configuration)
 
 ## 2. 执行迁移
@@ -14,8 +14,11 @@
 2. `supabase/migrations/202612010002_photo_paths.sql` 允许导入带普通 Unicode 文件名的照片。
 3. `supabase/migrations/202612010003_journal_views.sql` 添加时间轴、搜索、日历计数和配图清理。
 4. `supabase/migrations/202612010004_journal_links.sql` 约束共同回忆和旅行只关联已发布日记。
+5. `supabase/migrations/202612010005_username_login.sql` 初始化登录用户名及权限，并添加登录频率限制。
 
 在 **Table Editor → profiles** 应看到两个成员资料。**site_settings** 应有一条默认记录。昵称、实际生日和纪念日由你们在网站填写。
+
+已经完成旧版部署时，仅需按[本次更新说明](USERNAME-LOGIN.md)执行 005 并部署新增登录函数。
 
 ## 3. 核对前端配置
 

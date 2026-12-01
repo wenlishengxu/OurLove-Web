@@ -2,6 +2,8 @@
 
 照片服务入口在 `supabase/functions/photos/index.ts`。部署前执行[数据库迁移](SETUP.md)并[创建照片 Token](GITHUB-TOKEN.md)。
 
+用户名登录服务入口在 `supabase/functions/username-login/index.ts`，配置步骤见[用户名登录更新说明](USERNAME-LOGIN.md)。
+
 ## 配置 Secrets
 
 在 **Supabase Dashboard → Edge Functions → Secrets → Add new secret** 添加下表的值。Supabase 的项目 URL、公开 API key 和服务端 key 由函数运行环境提供。
@@ -21,6 +23,7 @@
 ```sh
 npx supabase login
 npx supabase functions deploy photos --project-ref YOUR_PROJECT_REF --use-api --no-verify-jwt
+npx supabase functions deploy username-login --project-ref YOUR_PROJECT_REF --use-api --no-verify-jwt
 ```
 
 登录步骤在你自己的浏览器里完成。部署命令无需数据库密码。CLI 云端打包可在无 Docker 的电脑上使用。缩略图依赖使用内联 WebAssembly，不要求随函数上传单独的静态资源。[Supabase 部署指南](https://supabase.com/docs/guides/functions/deploy)

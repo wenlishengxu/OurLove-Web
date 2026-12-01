@@ -6,14 +6,19 @@ import { useAuthStore } from '@/stores/auth'
 import { useSpaceStore } from '@/stores/space'
 import { list } from '@/api/records'
 import { backupPhotos } from '@/api/photos'
-import { notifyError, success } from '@/lib/feedback'
-import { today, bytes } from '@/utils/dates'
+import { myLoginUsername, setLoginUsername } from '@/api/login'
+import { errorText, notifyError, success } from '@/lib/feedback'
+import { today, bytes, formatDate } from '@/utils/dates'
 import PhotoPicker from '@/components/PhotoPicker.vue'
 import type { Diary, Settings } from '@/types/models'
 const space = useSpaceStore(),
   auth = useAuthStore(),
   router = useRouter()
 const me = computed(() => space.profiles.find((p) => p.user_id === auth.user?.id))
+const partner = computed(() => space.profiles.find((p) => p.user_id !== auth.user?.id))
+const username = ref(''),
+  usernameError = ref(''),
+  usernameLoading = ref(true)
 const nickname = ref(''),
   birthday = ref(''),
   avatar = ref<string[]>([]),
@@ -83,6 +88,23 @@ async function profile() {
     if (error) throw error
     await space.load()
     success('个人资料已保存')
+  })
+}
+async function loadUsername() {
+  usernameLoading.value = true
+  usernameError.value = ''
+  try {
+    if (auth.user) username.value = await myLoginUsername(auth.user.id)
+  } catch (error) {
+    usernameError.value = errorText(error)
+  } finally {
+    usernameLoading.value = false
+  }
+}
+async function saveUsername() {
+  await action('username', async () => {
+    username.value = await setLoginUsername(username.value)
+    success('用户名已保存，下次登录时使用新用户名')
   })
 }
 async function saveSite() {
@@ -173,6 +195,7 @@ async function signout() {
   })
 }
 onMounted(async () => {
+  void loadUsername()
   const { data } = await supabase.rpc('photo_stats')
   if (data?.[0]) stats.value = data[0]
 })
@@ -183,7 +206,10 @@ onMounted(async () => {
     <form class="card stack" @submit.prevent="profile">
       <h2>我的资料</h2>
       <label class="field">昵称<input v-model="nickname" maxlength="40" required /></label
-      ><label class="field">生日<input v-model="birthday" type="date" :max="today()" /></label>
+      ><label class="field">我的生日<input v-model="birthday" type="date" :max="today()" /></label>
+      <p v-if="partner" class="muted">
+        {{ partner.nickname }}的生日 · {{ formatDate(partner.birthday) }}
+      </p>
       <div class="field">我的头像<PhotoPicker v-model="avatar" :limit="1" /></div>
       <button class="btn" :disabled="!!busy || !me">保存个人资料</button>
     </form>
@@ -210,6 +236,31 @@ onMounted(async () => {
         /><small>填写你有权使用的音频直链。登录后点 ♫ 播放。</small></label
       ><button class="btn" :disabled="!!busy || !!space.error || space.loading">
         保存空间设置
+      </button>
+    </form>
+    <form class="card stack" @submit.prevent="saveUsername">
+      <h2>登录用户名</h2>
+      <p v-if="usernameError" class="notice error" role="alert">
+        {{ usernameError }}
+        <button class="link-btn" type="button" @click="loadUsername">重试</button>
+      </p>
+      <label class="field" for="settings-username">用户名</label>
+      <input
+        id="settings-username"
+        v-model="username"
+        autocomplete="username"
+        autocapitalize="none"
+        :spellcheck="false"
+        required
+        maxlength="40"
+        :disabled="usernameLoading || !!usernameError || busy === 'username'"
+      />
+      <small
+        >1–40
+        位，支持中文、英文、数字、下划线、短横线和点。英文字母不区分大小写，开头不能是点或短横线。</small
+      >
+      <button class="btn secondary" :disabled="!!busy || usernameLoading || !!usernameError">
+        保存用户名
       </button>
     </form>
     <form class="card stack" @submit.prevent="changePassword">

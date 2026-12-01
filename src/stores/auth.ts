@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { isAuthRetryableFetchError, type User } from '@supabase/supabase-js'
 import { configured, supabase } from '@/lib/supabase'
+import { signInWithUsername } from '@/api/login'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -80,13 +81,14 @@ export const useAuthStore = defineStore('auth', () => {
     return request
   }
 
-  async function login(email: string, password: string) {
+  async function login(username: string, password: string) {
     if (!configured)
       throw new Error('提示：请先配置 .env.local 中的 Supabase URL 和 Publishable Key。')
     authError.value = ''
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const session = await signInWithUsername(username, password)
+    const { error } = await supabase.auth.setSession(session)
     if (isAuthRetryableFetchError(error)) throw new Error('提示：无法连接登录服务，请检查网络。')
-    if (error) throw new Error('提示：登录失败，请检查邮箱、密码和账号状态。')
+    if (error) throw new Error('提示：登录未完成，请重新输入用户名和密码。')
     try {
       if (await checkAuth(true)) return
       throw new Error('提示：' + (authError.value || '此账号没有访问权限。'))

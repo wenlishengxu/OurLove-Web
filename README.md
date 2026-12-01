@@ -2,6 +2,8 @@
 
 给两个人使用的纪念册。Vue 前端由 GitHub Pages 托管，Supabase 管理登录和共享记录，照片原图及缩略图保存在独立的私有 GitHub 仓库。前端部署包只含网站代码、字体回退配置和公共装饰图。
 
+登录页使用用户名和原有密码。已部署旧版时，按[本次更新说明](docs/USERNAME-LOGIN.md)执行新增迁移和部署登录函数，即可使用当前昵称作为初始用户名。
+
 ## 本地启动
 
 1. 安装 Node.js 24。进入 `OurLove-Web` 工程目录，运行 `npm ci`。
@@ -15,7 +17,7 @@
 
 1. 在 Supabase 保留现有用户及 UUID 白名单，按编号执行数据库迁移。[数据库配置](docs/SETUP.md)
 2. 为私有照片仓库生成受限的 Fine-grained PAT，通过 Supabase 后台保存。[GitHub Token 配置](docs/GITHUB-TOKEN.md)
-3. 部署 `photos` Edge Function，在本地用两位成员做验收。[Edge Function 部署](docs/EDGE-FUNCTIONS.md)
+3. 部署 `photos` 和 `username-login` Edge Function，在本地用两位成员做验收。[Edge Function 部署](docs/EDGE-FUNCTIONS.md)
 4. 在公开仓库的 **Settings → Secrets and variables → Actions → Variables** 核对 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。在 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**。
 5. 审阅本地改动之后提交并上传到 `main`。在 **Actions → Deploy OurLove Website** 查看结果，再打开 [OurLove Pages](https://wenlishengxu.github.io/OurLove-Web/) 分别登录。
 

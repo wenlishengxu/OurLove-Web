@@ -61,7 +61,9 @@ function changePage(next: number) {
 }
 const birthdayRows = computed(() =>
   space.profiles.flatMap((p) =>
-    p.birthday ? [{ id: p.user_id, title: p.nickname + '的生日', date: p.birthday }] : [],
+    p.user_id !== auth.user?.id && p.birthday
+      ? [{ id: p.user_id, title: p.nickname + '的生日', date: p.birthday }]
+      : [],
   ),
 )
 function eventLabel(date: string, yearly: boolean) {
@@ -187,7 +189,7 @@ function own(row: Row) {
       <button class="btn" @click="edit()"><AppIcon name="plus" />添加{{ label.add }}</button>
     </header>
     <div v-if="table === 'anniversaries' && birthdayRows.length" class="card stack birthday-card">
-      <h2>生日</h2>
+      <h2>对方的生日</h2>
       <div v-for="p in birthdayRows" :key="p.id" class="toolbar">
         <strong>{{ p.title }}</strong
         ><small>{{ formatDate(p.date) }} · {{ eventLabel(p.date, true) }}</small>

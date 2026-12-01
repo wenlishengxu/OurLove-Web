@@ -39,5 +39,6 @@ export const supabase = createClient(
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   },
 )
-export const functionsUrl = `${url}/functions/v1/photos`
+export const functionsBaseUrl = `${url}/functions/v1`
+export const functionsUrl = `${functionsBaseUrl}/photos`
 export const publicKey = key

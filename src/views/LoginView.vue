@@ -8,16 +8,17 @@ import AppIcon from '@/components/AppIcon.vue'
 const auth = useAuthStore(),
   router = useRouter(),
   route = useRoute()
-const email = ref(''),
+const username = ref(''),
   password = ref(''),
   show = ref(false),
   busy = ref(false),
   error = ref('')
 async function submit() {
+  if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    await auth.login(email.value.trim(), password.value)
+    await auth.login(username.value.trim(), password.value)
     const next = route.query.next
     await router.replace(typeof next === 'string' && /^\/(?![\\/])/.test(next) ? next : '/')
   } catch (e) {
@@ -45,11 +46,15 @@ async function submit() {
         <p class="intro">登录，翻开我们的纪念册。</p>
         <form class="stack" @submit.prevent="submit">
           <label class="field"
-            >邮箱<input
-              v-model="email"
-              type="email"
-              placeholder="你的邮箱地址"
+            >用户名<input
+              v-model="username"
+              type="text"
+              placeholder="输入你的用户名"
               autocomplete="username"
+              autocapitalize="none"
+              :spellcheck="false"
+              maxlength="40"
+              :disabled="busy"
               required
           /></label>
           <div class="field">
@@ -61,6 +66,7 @@ async function submit() {
                 :type="show ? 'text' : 'password'"
                 autocomplete="current-password"
                 placeholder="输入登录密码"
+                :disabled="busy"
                 required
               /><button
                 type="button"

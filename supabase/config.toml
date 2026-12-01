@@ -4,3 +4,8 @@ project_id = "ourlove-local"
 # Publishable keys and asymmetric signing keys need application-level JWT validation.
 # handler.ts ALWAYS calls Auth /user and checks allowed_users before accessing anything.
 verify_jwt = false
+
+[functions.username-login]
+# Sign-in happens before a user session exists. The function resolves private aliases,
+# enforces request budgets, then validates the existing Supabase Auth password.
+verify_jwt = false

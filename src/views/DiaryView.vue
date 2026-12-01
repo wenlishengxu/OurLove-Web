@@ -9,6 +9,7 @@ import type { Diary } from '@/types/models'
 import PageState from '@/components/PageState.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import DiaryPhotoPreview from '@/components/DiaryPhotoPreview.vue'
 const space = useSpaceStore()
 const mode = ref<'list' | 'calendar'>('list')
 const term = ref(''),
@@ -91,7 +92,7 @@ watch([mode, search, status, ascending, month, date, page], load, { immediate: t
       <RouterLink class="btn" to="/diaries/new"><AppIcon name="plus" /> 写日记</RouterLink>
     </header>
     <div class="card journal-controls">
-      <form class="toolbar" @submit.prevent="search = term.trim()">
+      <form class="journal-search" @submit.prevent="search = term.trim()">
         <label class="search-label"
           ><AppIcon name="search" /><input
             v-model="term"
@@ -102,16 +103,19 @@ watch([mode, search, status, ascending, month, date, page], load, { immediate: t
             @search="search = term.trim()" /></label
         ><button class="btn secondary">搜索</button>
       </form>
-      <div class="toolbar">
-        <button class="btn secondary" :aria-pressed="mode === 'list'" @click="setView('list')">
-          时间顺序</button
-        ><button
-          class="btn secondary"
-          :aria-pressed="mode === 'calendar'"
-          @click="setView('calendar')"
-        >
-          日历</button
-        ><select v-model="status" aria-label="状态">
+      <div class="journal-filters">
+        <div class="journal-view" role="group" aria-label="日记视图">
+          <button class="btn secondary" :aria-pressed="mode === 'list'" @click="setView('list')">
+            时间顺序</button
+          ><button
+            class="btn secondary"
+            :aria-pressed="mode === 'calendar'"
+            @click="setView('calendar')"
+          >
+            日历
+          </button>
+        </div>
+        <select v-model="status" aria-label="状态">
           <option value="">全部日记</option>
           <option value="published">已发布</option>
           <option value="draft">我的草稿</option></select
@@ -161,6 +165,7 @@ watch([mode, search, status, ascending, month, date, page], load, { immediate: t
             >
             <h2>{{ d.title }}</h2>
             <p>{{ excerpt(d.content) }}</p>
+            <DiaryPhotoPreview :photos="d.photos" />
           </div>
           <AppIcon name="right"
         /></RouterLink>
@@ -176,17 +181,47 @@ watch([mode, search, status, ascending, month, date, page], load, { immediate: t
   </section>
 </template>
 <style scoped>
-.journal-controls,
 .month-card {
   display: grid;
   gap: 1rem;
+}
+.journal-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 16px 20px;
+}
+.journal-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  max-width: 380px;
+  min-width: 0;
+}
+.journal-filters,
+.journal-view {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.journal-filters select {
+  width: auto;
+  min-width: 112px;
+  padding-inline: 10px;
+}
+.journal-controls .btn {
+  white-space: nowrap;
+  padding-inline: 12px;
 }
 .search-label {
   display: flex;
   align-items: center;
   gap: 0.6em;
   flex: 1;
-  min-width: 10rem;
+  min-width: 0;
 }
 .search-label input {
   width: 100%;
@@ -241,11 +276,32 @@ button[aria-pressed='true'] {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.journal-entry .diary-previews {
+  margin-top: 12px;
+}
 .journal-entry time,
 .journal-entry small {
   color: var(--muted, #765f59);
 }
 @media (max-width: 600px) {
+  .journal-controls {
+    padding: 14px;
+    gap: 12px;
+  }
+  .journal-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .journal-filters {
+    width: 100%;
+  }
+  .journal-filters select {
+    flex: 1 1 90px;
+    min-width: 0;
+  }
+  .journal-view {
+    flex: 1 0 100%;
+  }
   .journal-entry {
     grid-template-columns: 1fr;
   }

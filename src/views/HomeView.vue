@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useSpaceStore } from '@/stores/space'
+import { useAuthStore } from '@/stores/auth'
 import { supabase } from '@/lib/supabase'
 import { list } from '@/api/records'
 import { listPhotos } from '@/api/photos'
@@ -11,7 +12,9 @@ import type { Photo, Diary, Anniversary } from '@/types/models'
 import AppIcon from '@/components/AppIcon.vue'
 import PhotoImage from '@/components/PhotoImage.vue'
 import PageState from '@/components/PageState.vue'
+import DiaryPhotoPreview from '@/components/DiaryPhotoPreview.vue'
 const space = useSpaceStore(),
+  auth = useAuthStore(),
   now = useToday()
 const photos = ref<Photo[]>([]),
   diaries = ref<Diary[]>([]),
@@ -32,7 +35,7 @@ const countdown = computed(() => {
     })
   }
   for (const p of space.profiles)
-    if (p.birthday)
+    if (p.user_id !== auth.user?.id && p.birthday)
       events.push({ title: p.nickname + '的生日', ...nextAnniversary(p.birthday, true, now.value) })
   return events.filter((e) => e.days >= 0).sort((a, b) => a.days - b.days)[0]
 })
@@ -52,7 +55,7 @@ async function load() {
     }),
     part('diaries', async () => {
       diaries.value = (
-        await list('diaries', { size: 3, order: 'diary_date', status: 'published' })
+        await list('diaries', { size: 3, order: 'created_at', status: 'published' })
       ).rows
     }),
     part('dates', async () => {
@@ -154,10 +157,21 @@ onMounted(load)
         title="还没有发布日记"
         text="写给彼此的文字，会收在这里。"
         @retry="load"
-      /><RouterLink v-for="d in diaries" :key="d.id" :to="'/diaries/' + d.id" class="feed-item"
-        ><strong>{{ d.title }}</strong
-        ><small>{{ formatDate(d.diary_date) }} · {{ space.name(d.user_id) }}</small></RouterLink
-      >
+      />
+      <template v-if="!loading && !errors.diaries">
+        <RouterLink
+          v-for="d in diaries"
+          :key="d.id"
+          :to="'/diaries/' + d.id"
+          class="feed-item latest-diary"
+        >
+          <span class="latest-diary-text"
+            ><strong>{{ d.title }}</strong
+            ><small>{{ formatDate(d.diary_date) }} · {{ space.name(d.user_id) }}</small></span
+          >
+          <DiaryPhotoPreview :photos="d.photos" :limit="1" compact />
+        </RouterLink>
+      </template>
     </section>
     <section class="card">
       <RouterLink to="/timeline" class="card-link"
@@ -192,3 +206,18 @@ onMounted(load)
     </section>
   </div>
 </template>
+<style scoped>
+.latest-diary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.latest-diary-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.latest-diary :deep(.diary-previews) {
+  flex: none;
+}
+</style>
