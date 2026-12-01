@@ -1,0 +1,6 @@
+project_id = "ourlove-local"
+
+[functions.photos]
+# Publishable keys and asymmetric signing keys need application-level JWT validation.
+# handler.ts ALWAYS calls Auth /user and checks allowed_users before accessing anything.
+verify_jwt = false

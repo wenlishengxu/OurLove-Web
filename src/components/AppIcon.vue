@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import {
+  House,
+  Picture,
+  Notebook,
+  Calendar,
+  Clock,
+  Location,
+  Star,
+  ChatDotRound,
+  Setting,
+  Plus,
+  ArrowRight,
+  ArrowLeft,
+  Close,
+  Upload,
+  Download,
+  Lock,
+  SwitchButton,
+  Refresh,
+  Edit,
+  Delete,
+  Check,
+  Search,
+  MoreFilled,
+} from '@element-plus/icons-vue'
+const props = defineProps<{ name: string }>()
+const icons = {
+  home: House,
+  photos: Picture,
+  diary: Notebook,
+  calendar: Calendar,
+  timeline: Clock,
+  travel: Location,
+  wishes: Star,
+  messages: ChatDotRound,
+  settings: Setting,
+  plus: Plus,
+  right: ArrowRight,
+  left: ArrowLeft,
+  close: Close,
+  upload: Upload,
+  download: Download,
+  lock: Lock,
+  logout: SwitchButton,
+  refresh: Refresh,
+  edit: Edit,
+  delete: Delete,
+  check: Check,
+  search: Search,
+  more: MoreFilled,
+}
+const icon = computed(() => icons[props.name as keyof typeof icons] || Star)
+</script>
+<template><component :is="icon" class="icon" aria-hidden="true" /></template>

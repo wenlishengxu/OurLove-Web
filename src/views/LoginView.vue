@@ -1,156 +1,84 @@
-
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-
-const router = useRouter()
-const auth = useAuthStore()
-
-const email = ref('')
-const password = ref('')
-const loading = ref(false)
-const errorMessage = ref('')
-
-async function handleLogin() {
-  loading.value = true
-  errorMessage.value = ''
-
+import { configured } from '@/lib/supabase'
+import { errorText } from '@/lib/feedback'
+import AppIcon from '@/components/AppIcon.vue'
+const auth = useAuthStore(),
+  router = useRouter(),
+  route = useRoute()
+const email = ref(''),
+  password = ref(''),
+  show = ref(false),
+  busy = ref(false),
+  error = ref('')
+async function submit() {
+  busy.value = true
+  error.value = ''
   try {
     await auth.login(email.value.trim(), password.value)
-    await router.replace('/')
-  } catch (error) {
-    console.error(error)
-    errorMessage.value =
-      '登录失败，请检查账号、密码、网络及访问权限'
+    const next = route.query.next
+    await router.replace(typeof next === 'string' && /^\/(?![\\/])/.test(next) ? next : '/')
+  } catch (e) {
+    error.value = errorText(e)
   } finally {
-    loading.value = false
+    busy.value = false
   }
 }
 </script>
-
 <template>
-  <div class="login-page">
-    <div class="login-card">
-      <div class="heart">♡</div>
-
-      <h1>Our Love</h1>
-      <p class="subtitle">只属于我们两个人的世界</p>
-
-      <form @submit.prevent="handleLogin">
-        <label>邮箱账号</label>
-
-        <input
-          v-model="email"
-          type="email"
-          autocomplete="username"
-          placeholder="请输入邮箱"
-          required
-        />
-
-        <label>登录密码</label>
-
-        <input
-          v-model="password"
-          type="password"
-          autocomplete="current-password"
-          placeholder="请输入密码"
-          required
-        />
-
-        <p v-if="errorMessage" class="error">
-          {{ errorMessage }}
-        </p>
-
-        <button type="submit" :disabled="loading">
-          {{ loading ? '正在登录...' : '进入我们的世界' }}
-        </button>
-      </form>
-
-      <p class="footer">每一天，都是我们的故事。</p>
-    </div>
+  <div class="entry-page">
+    <header class="entry-mast">
+      <span class="brand"><span class="brand-mark">♡</span>Our Love</span
+      ><span class="private-label"><AppIcon name="lock" /> 双人私密空间</span>
+    </header>
+    <main class="entry-card">
+      <div class="entry-art">
+        <div class="paper-caption">
+          <i>Our Love</i>
+          <p>两个人的纪念册</p>
+        </div>
+      </div>
+      <div class="entry-form">
+        <h1>欢迎回来</h1>
+        <p class="intro">登录，翻开我们的纪念册。</p>
+        <form class="stack" @submit.prevent="submit">
+          <label class="field"
+            >邮箱<input
+              v-model="email"
+              type="email"
+              placeholder="你的邮箱地址"
+              autocomplete="username"
+              required
+          /></label>
+          <div class="field">
+            <label for="login-password">密码</label
+            ><span class="password-wrap"
+              ><input
+                id="login-password"
+                v-model="password"
+                :type="show ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="输入登录密码"
+                required
+              /><button
+                type="button"
+                :aria-label="show ? '隐藏密码' : '显示密码'"
+                @click="show = !show"
+              >
+                {{ show ? '隐藏' : '显示' }}
+              </button></span
+            >
+          </div>
+          <p v-if="error || auth.authError || !configured" class="notice error" role="alert">
+            {{ error || auth.authError || '请配置 Supabase URL 和 Publishable Key 后启动网站。' }}
+          </p>
+          <button class="btn login-btn" type="submit" :disabled="busy || !configured">
+            {{ busy ? '正在登录…' : '进入纪念册' }}<AppIcon name="right" />
+          </button>
+        </form>
+      </div>
+    </main>
   </div>
 </template>
-
-<style scoped>
-.login-page {
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: linear-gradient(135deg, #fff1eb, #f9d5e5);
-}
-
-.login-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 36px;
-  border-radius: 24px;
-  background: white;
-  box-shadow: 0 12px 50px #bd78942b;
-}
-
-.heart {
-  font-size: 60px;
-  text-align: center;
-  color: #d77c98;
-}
-
-h1 {
-  text-align: center;
-  color: #a95976;
-  margin: 0;
-}
-
-.subtitle {
-  text-align: center;
-  color: #a88b95;
-  margin-bottom: 32px;
-}
-
-label {
-  display: block;
-  margin-bottom: 8px;
-  color: #805566;
-  font-size: 14px;
-}
-
-input {
-  width: 100%;
-  padding: 13px;
-  margin-bottom: 20px;
-  border: 1px solid #ecd5de;
-  border-radius: 10px;
-  font-size: 16px;
-  outline-color: #d77c98;
-}
-
-button {
-  width: 100%;
-  padding: 14px;
-  border: none;
-  border-radius: 12px;
-  color: white;
-  background: #d77c98;
-  cursor: pointer;
-  font-size: 16px;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.error {
-  color: #c03939;
-  font-size: 14px;
-}
-
-.footer {
-  text-align: center;
-  color: #b596a1;
-  font-size: 13px;
-  margin-top: 24px;
-}
-</style>

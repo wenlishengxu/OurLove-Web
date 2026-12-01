@@ -1,26 +1,15 @@
-
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { watch } from 'vue'
+import { RouterView, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+const auth = useAuthStore()
+const router = useRouter()
+watch(
+  () => auth.authorized,
+  (allowed) => {
+    if (!allowed && router.currentRoute.value.meta.requiresAuth)
+      void router.replace({ name: 'login' })
+  },
+)
 </script>
-
-<template>
-  <RouterView />
-</template>
-
-<style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family:
-    "Microsoft YaHei", Arial, sans-serif;
-}
-
-button,
-input,
-textarea {
-  font-family: inherit;
-}
-</style>
+<template><RouterView /></template>

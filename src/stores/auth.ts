@@ -1,89 +1,124 @@
-
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { User } from '@supabase/supabase-js'
-import { supabase } from '@/lib/supabase'
+import { isAuthRetryableFetchError, type User } from '@supabase/supabase-js'
+import { configured, supabase } from '@/lib/supabase'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const nickname = ref('')
   const authorized = ref(false)
+  const authError = ref('')
+  let checkedAt = 0
+  let generation = 0
+  let pending: Promise<boolean> | null = null
 
   function clear() {
+    generation++
+    pending = null
     user.value = null
     nickname.value = ''
     authorized.value = false
+    checkedAt = 0
+    window.dispatchEvent(new Event('ourlove:clear'))
   }
 
-  // 检查当前用户及白名单权限
-  async function checkAuth() {
-    clear()
-
-    const { data, error } =
-      await supabase.auth.getUser()
-
-    if (error || !data.user) {
+  async function verify() {
+    if (!configured) return false
+    const version = generation
+    const result = await supabase.auth.getSession()
+    if (version !== generation) return false
+    if (isAuthRetryableFetchError(result.error)) {
+      clear()
+      throw new Error('提示：无法连接登录服务，请检查网络。')
+    }
+    if (!result.data.session) {
+      clear()
       return false
     }
 
-    const { data: member, error: memberError } =
-      await supabase
-        .from('allowed_users')
-        .select('user_id, nickname')
-        .eq('user_id', data.user.id)
-        .maybeSingle()
-
+    const { data, error } = await supabase.auth.getUser()
+    if (version !== generation) return false
+    if (isAuthRetryableFetchError(error)) {
+      clear()
+      throw new Error('提示：无法连接登录服务，请检查网络。')
+    }
+    if (error || !data.user) {
+      clear()
+      return false
+    }
+    const { data: member, error: memberError } = await supabase
+      .from('allowed_users')
+      .select('user_id,nickname')
+      .eq('user_id', data.user.id)
+      .maybeSingle()
+    if (version !== generation) return false
     if (memberError) {
+      clear()
       throw memberError
     }
-
-    if (!member) {
+    if (!member || data.user.is_anonymous) {
+      clear()
+      authError.value = '此账号没有访问权限，请由站点管理员核对 UUID 白名单。'
       return false
     }
 
     user.value = data.user
     nickname.value = member.nickname
     authorized.value = true
-
+    authError.value = ''
+    checkedAt = Date.now()
     return true
   }
 
-  // 邮箱密码登录
+  function checkAuth(force = false): Promise<boolean> {
+    if (!force && authorized.value && Date.now() - checkedAt < 60_000) return Promise.resolve(true)
+    if (pending) return pending
+    const request = verify().finally(() => {
+      if (pending === request) pending = null
+    })
+    pending = request
+    return request
+  }
+
   async function login(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    if (error) {
-      throw error
-    }
-
-    if (!(await checkAuth())) {
-      await logout()
-      throw new Error('此账号没有访问权限')
+    if (!configured)
+      throw new Error('提示：请先配置 .env.local 中的 Supabase URL 和 Publishable Key。')
+    authError.value = ''
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (isAuthRetryableFetchError(error)) throw new Error('提示：无法连接登录服务，请检查网络。')
+    if (error) throw new Error('提示：登录失败，请检查邮箱、密码和账号状态。')
+    try {
+      if (await checkAuth(true)) return
+      throw new Error('提示：' + (authError.value || '此账号没有访问权限。'))
+    } catch (e) {
+      await supabase.auth.signOut({ scope: 'local' })
+      throw e
     }
   }
 
-  // 退出当前设备的登录
   async function logout() {
-    const { error } = await supabase.auth.signOut({
-      scope: 'local',
+    authError.value = ''
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (authorized.value) clear()
+    if (error) throw new Error('提示：本设备已退出，服务器会话注销未得到确认。')
+  }
+
+  function recheck() {
+    void checkAuth(true).catch(() => {
+      authError.value = '暂时无法验证访问权限，请检查网络后重试。'
     })
-
-    if (error) {
-      throw error
+  }
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') clear()
+    if (event === 'SIGNED_IN' && user.value && user.value.id !== session?.user.id) clear()
+    if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      checkedAt = 0
+      // Run outside the Auth callback, which holds the client's session lock.
+      setTimeout(recheck, 0)
     }
-
-    clear()
-  }
-
-  return {
-    user,
-    nickname,
-    authorized,
-    checkAuth,
-    login,
-    logout,
-  }
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && authorized.value && Date.now() - checkedAt >= 60_000) recheck()
+  })
+  return { user, nickname, authorized, authError, checkAuth, login, logout }
 })

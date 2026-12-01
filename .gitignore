@@ -13,6 +13,14 @@ dist
 dist-ssr
 coverage
 *.local
+.env*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.key
+OurLove-*.zip
+OurLove-diaries-*.json
 
 # Editor directories and files
 .vscode/*
