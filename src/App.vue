@@ -2,6 +2,7 @@
 import { watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AppUpdateNotice from '@/components/AppUpdateNotice.vue'
 const auth = useAuthStore()
 const router = useRouter()
 watch(
@@ -12,4 +13,4 @@ watch(
   },
 )
 </script>
-<template><RouterView /></template>
+<template><AppUpdateNotice /><RouterView /></template>

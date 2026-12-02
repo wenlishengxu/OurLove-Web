@@ -13,9 +13,9 @@
     "lint:oxlint": "oxlint .",
     "lint:eslint": "eslint . --cache",
     "test": "run-s test:node test:edge",
-    "test:node": "node --test tests/permissions.test.mjs tests/journal.test.mjs tests/travel.test.mjs",
-    "test:edge": "deno test --config supabase/functions/photos/deno.json tests/photos.test.ts tests/username-login.test.ts",
-    "check:edge": "deno check --config supabase/functions/photos/deno.json supabase/functions/photos/index.ts supabase/functions/username-login/index.ts",
+    "test:node": "node --test tests/permissions.test.mjs tests/journal.test.mjs tests/travel.test.mjs tests/pageVersion.test.mjs tests/garden.test.mjs",
+    "test:edge": "deno test --config supabase/functions/photos/deno.json tests/photos.test.ts tests/username-login.test.ts tests/garden-edge.test.ts",
+    "check:edge": "deno check --config supabase/functions/photos/deno.json supabase/functions/photos/index.ts supabase/functions/username-login/index.ts supabase/functions/garden/index.ts",
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {

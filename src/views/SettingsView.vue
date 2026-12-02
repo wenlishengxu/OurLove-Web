@@ -9,7 +9,9 @@ import { backupPhotos } from '@/api/photos'
 import { myLoginUsername, setLoginUsername } from '@/api/login'
 import { errorText, notifyError, success } from '@/lib/feedback'
 import { today, bytes, formatDate } from '@/utils/dates'
+import { currentPageVersion, refreshWebsite } from '@/lib/appUpdates'
 import PhotoPicker from '@/components/PhotoPicker.vue'
+import GardenNotifications from '@/components/GardenNotifications.vue'
 import type { Diary, Settings } from '@/types/models'
 const space = useSpaceStore(),
   auth = useAuthStore(),
@@ -295,7 +297,12 @@ onMounted(async () => {
         导出可见日记 JSON</button
       ><button class="btn secondary" :disabled="!!busy" @click="backup">备份照片原图 ZIP</button>
       <p v-if="progress" role="status">{{ progress }}</p>
+      <button class="btn secondary" type="button" :disabled="!!busy" @click="refreshWebsite">
+        刷新到最新页面
+      </button>
+      <small>页面版本 {{ currentPageVersion }}</small>
       <button class="link-btn" :disabled="!!busy" @click="signout">退出当前设备</button>
     </section>
   </div>
+  <GardenNotifications />
 </template>

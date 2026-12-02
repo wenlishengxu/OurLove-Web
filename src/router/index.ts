@@ -16,6 +16,7 @@ const router = createRouter({
         { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
         { path: 'photos', name: 'photos', component: () => import('@/views/AlbumView.vue') },
         { path: 'diaries', name: 'diaries', component: () => import('@/views/DiaryView.vue') },
+        { path: 'garden', name: 'garden', component: () => import('@/views/GardenView.vue') },
         {
           path: 'diaries/new',
           name: 'diary-new',

@@ -24,6 +24,7 @@ import {
   Check,
   Search,
   MoreFilled,
+  Sunny,
 } from '@element-plus/icons-vue'
 const props = defineProps<{ name: string }>()
 const icons = {
@@ -50,6 +51,7 @@ const icons = {
   check: Check,
   search: Search,
   more: MoreFilled,
+  garden: Sunny,
 }
 const icon = computed(() => icons[props.name as keyof typeof icons] || Star)
 </script>

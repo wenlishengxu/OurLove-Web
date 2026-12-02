@@ -1,5 +1,9 @@
 project_id = "ourlove-local"
 
+[functions.garden]
+# User JWTs are validated via Auth; callbacks and queue workers have separate secret checks.
+verify_jwt = false
+
 [functions.photos]
 # Publishable keys and asymmetric signing keys need application-level JWT validation.
 # handler.ts ALWAYS calls Auth /user and checks allowed_users before accessing anything.

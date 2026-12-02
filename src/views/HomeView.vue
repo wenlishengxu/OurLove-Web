@@ -101,6 +101,16 @@ onMounted(load)
     </div>
   </section>
   <div class="home-grid">
+    <section class="card garden-home">
+      <RouterLink class="card-link" to="/garden"
+        ><div>
+          <small>OUR LITTLE GARDEN</small>
+          <h2>心意花园</h2>
+          <p>看见对方的心意，也认真照料自己的回应。</p>
+        </div>
+        <AppIcon name="garden"
+      /></RouterLink>
+    </section>
     <section class="card compact">
       <RouterLink to="/settings" class="card-link"
         ><h2>在一起</h2>
@@ -207,6 +217,31 @@ onMounted(load)
   </div>
 </template>
 <style scoped>
+.garden-home {
+  grid-column: 1/-1;
+  background: linear-gradient(115deg, #f6eeea, #f0f2e9);
+}
+.garden-home small {
+  color: #98736d;
+  letter-spacing: 0.13em;
+  font-family: Georgia, serif;
+  font-size: 0.75rem;
+}
+.garden-home h2 {
+  margin: 9px 0 10px;
+}
+.garden-home p {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.8;
+  margin: 0;
+}
+.garden-home .icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  margin-left: 18px;
+}
 .latest-diary {
   display: flex;
   align-items: center;

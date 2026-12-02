@@ -10,6 +10,7 @@ const nav = [
   { to: '/', icon: 'home', label: '首页' },
   { to: '/photos', icon: 'photos', label: '相册' },
   { to: '/diaries', icon: 'diary', label: '日记' },
+  { to: '/garden', icon: 'garden', label: '心意花园' },
   { to: '/anniversaries', icon: 'calendar', label: '纪念日' },
   { to: '/timeline', icon: 'timeline', label: '时间轴' },
   { to: '/travels', icon: 'travel', label: '旅行' },

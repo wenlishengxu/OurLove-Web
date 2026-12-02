@@ -6,6 +6,8 @@
 
 旅行记录可选择地图城市，在中国或世界地图中点亮去过的地方。已部署网站升级时执行 006 迁移，具体操作见[旅行足迹地图](docs/TRAVEL-MAP.md)。
 
+心意花园有四棵独立成长的树，先展示对方对自己的评价；只能对自己发出的评价操作，每次固定 ±1。执行新增 007 迁移并部署 garden 函数即可使用，无需先配置微信 Token。见[花园更新说明](docs/GARDEN.md)、[六阶段截图](docs/GARDEN-PREVIEW.md)和[双人 PushPlus 教程](docs/PUSHPLUS.md)。
+
 ## 本地启动
 
 1. 安装 Node.js 24。进入 `OurLove-Web` 工程目录，运行 `npm ci`。
@@ -19,7 +21,7 @@
 
 1. 在 Supabase 保留现有用户及 UUID 白名单，按编号执行数据库迁移。[数据库配置](docs/SETUP.md)
 2. 为私有照片仓库生成受限的 Fine-grained PAT，通过 Supabase 后台保存。[GitHub Token 配置](docs/GITHUB-TOKEN.md)
-3. 部署 `photos` 和 `username-login` Edge Function，在本地用两位成员做验收。[Edge Function 部署](docs/EDGE-FUNCTIONS.md)
+3. 部署 `photos`、`username-login` 和 `garden` Edge Function，在本地用两位成员做验收。[照片及登录函数](docs/EDGE-FUNCTIONS.md) · [花园函数](docs/GARDEN.md)
 4. 在公开仓库的 **Settings → Secrets and variables → Actions → Variables** 核对 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。在 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**。
 5. 审阅本地改动之后提交并上传到 `main`。在 **Actions → Deploy OurLove Website** 查看结果，再打开 [OurLove Pages](https://wenlishengxu.github.io/OurLove-Web/) 分别登录。
 

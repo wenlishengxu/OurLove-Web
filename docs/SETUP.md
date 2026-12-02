@@ -16,12 +16,15 @@
 4. `supabase/migrations/202612010004_journal_links.sql` 约束共同回忆和旅行只关联已发布日记。
 5. `supabase/migrations/202612010005_username_login.sql` 初始化登录用户名及权限，并添加登录频率限制。
 6. `supabase/migrations/202612010006_travel_locations.sql` 增加旅行地图城市及坐标字段，并延续原有作者权限。
+7. `supabase/migrations/202612020007_garden.sql` 增加心意花园、只允许本人评价对方的原子操作，以及私有通知偏好和队列。
 
 在 **Table Editor → profiles** 应看到两个成员资料。**site_settings** 应有一条默认记录。昵称、实际生日和纪念日由你们在网站填写。
 
 已经完成旧版部署时，仅需按[本次更新说明](USERNAME-LOGIN.md)执行 005 并部署新增登录函数。
 
 已经完成用户名登录更新时，地图功能只需执行 006，然后上传前端。步骤见[旅行地图说明](TRAVEL-MAP.md)。
+
+已经完成 001–006 时，花园只新增 007 和 garden 函数。Token 可以以后再配置，步骤见[心意花园说明](GARDEN.md)。
 
 ## 3. 核对前端配置
 
