@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
-import { prepareUpload, uploadPhoto, validateFile } from '@/api/photos'
+import {
+  beginPhotoUploadBatch,
+  finishPhotoUploadBatch,
+  prepareUpload,
+  uploadPhoto,
+  validateFile,
+} from '@/api/photos'
 import { errorText } from '@/lib/feedback'
 import { bytes, today } from '@/utils/dates'
 import type { Album, Photo } from '@/types/models'
@@ -58,8 +64,16 @@ async function run(only?: string) {
   if (busy.value || props.disabled) return
   busy.value = true
   emit('busy', true)
+  const round = jobs.value.filter((job) => (only ? job.id === only : job.state === 'waiting'))
+  const batchId = crypto.randomUUID()
+  let started = false
   try {
-    for (const job of jobs.value) {
+    await beginPhotoUploadBatch(
+      batchId,
+      round.map((job) => job.id),
+    )
+    started = true
+    for (const job of round) {
       if (disposed) break
       if (only ? job.id !== only : job.state !== 'waiting') continue
       job.state = 'uploading'
@@ -76,6 +90,7 @@ async function run(only?: string) {
         const photo = await uploadPhoto(
           {
             id: job.id,
+            batch_id: batchId,
             ...job.payload,
             album_id: job.options.album_id,
             taken_at: job.options.taken_at,
@@ -92,7 +107,10 @@ async function run(only?: string) {
         job.error = errorText(e)
       }
     }
+  } catch (error) {
+    note.value = errorText(error)
   } finally {
+    if (started) await finishPhotoUploadBatch(batchId).catch(() => undefined)
     busy.value = false
     emit('busy', false)
   }

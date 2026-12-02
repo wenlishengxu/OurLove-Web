@@ -61,6 +61,8 @@ async function upload(request: Request, db: Database, uid: string, git: Git) {
   const id = uuid(form.get('id')),
     file = form.get('file'),
     thumbnail = form.get('thumbnail')
+  const suppliedBatch = form.get('batch_id'),
+    batchId = suppliedBatch ? uuid(suppliedBatch) : crypto.randomUUID()
   requireValue(file instanceof File && thumbnail instanceof File, 400, '缺少照片或缩略图。')
   requireValue(
     file.size <= MAX_FILE && thumbnail.size <= MAX_THUMB,
@@ -95,6 +97,8 @@ async function upload(request: Request, db: Database, uid: string, git: Git) {
       )
       if (row.status === 'ready') return { photo: publicPhoto(row) }
     }
+    if (!suppliedBatch) await db.beginBatch(uid, batchId, [id])
+    await db.startUpload(uid, batchId, id)
     const path =
       row?.path ??
       'photos/' + taken_at.slice(0, 4) + '/' + taken_at.slice(5, 7) + '/' + id + '.' + info.ext
@@ -117,7 +121,9 @@ async function upload(request: Request, db: Database, uid: string, git: Git) {
         width: info.width,
         height: info.height,
         mime_type: info.mime_type,
+        notification_batch_id: batchId,
       })
+    else row = await db.save({ notification_batch_id: batchId }, id)
     try {
       await git.write(path, original, original_sha)
       // Re-encoding in another browser may give a different JPEG for the same original.
@@ -135,9 +141,10 @@ async function upload(request: Request, db: Database, uid: string, git: Git) {
         finalThumbSha = thumbnail_sha
       }
       row = await db.save({ status: 'ready', thumbnail_sha: finalThumbSha }, id)
+      if (!suppliedBatch) await db.finishBatch(uid, batchId).catch(() => undefined)
       return { photo: publicPhoto(row) }
     } catch (e) {
-      await db.save({ status: 'error' }, id).catch(() => undefined)
+      await db.markUploadError(id).catch(() => undefined)
       throw e
     }
   })
@@ -202,11 +209,7 @@ async function remove(id: string, db: Database, uid: string, git: Git) {
     await db.save({ status: 'deleting' }, id)
     if (row.thumbnail_path) await git.remove(row.thumbnail_path, row.thumbnail_sha)
     await git.remove(row.path, row.original_sha)
-    await db.call(
-      'photos',
-      { method: 'DELETE' },
-      new URLSearchParams({ id: 'eq.' + id, user_id: 'eq.' + uid }),
-    )
+    await db.notificationRpc('notification_delete_photo', { p_actor: uid, p_photo: id })
     return { deleted: true }
   })
 }
@@ -283,7 +286,17 @@ export function makeHandler(env: Env, run: Fetch = fetch) {
       const search = new URL(req.url).searchParams,
         action = search.get('action') ?? ''
       requireValue(
-        ['list', 'get', 'thumbnail', 'upload', 'delete', 'sync', 'preview'].includes(action),
+        [
+          'list',
+          'get',
+          'thumbnail',
+          'upload',
+          'delete',
+          'sync',
+          'preview',
+          'begin-batch',
+          'finish-batch',
+        ].includes(action),
         400,
         '未知照片操作。',
       )
@@ -294,6 +307,32 @@ export function makeHandler(env: Env, run: Fetch = fetch) {
       )
       const auth = await authorize(req, env, run)
       if (action === 'list') return finish(Response.json(await list(auth.reader, search)))
+      if (action === 'begin-batch' || action === 'finish-batch') {
+        const input = await readJson(req),
+          batch = uuid(input.batch_id)
+        requireValue(
+          Object.keys(input).every((key) =>
+            ['batch_id', ...(action === 'begin-batch' ? ['photo_ids'] : [])].includes(key),
+          ),
+          400,
+          '批次参数无效。',
+        )
+        if (action === 'begin-batch') {
+          requireValue(
+            Array.isArray(input.photo_ids) &&
+              input.photo_ids.length > 0 &&
+              input.photo_ids.length <= 100,
+            400,
+            '请选择本轮照片。',
+          )
+          await auth.admin().beginBatch(
+            auth.uid,
+            batch,
+            input.photo_ids.map((id) => uuid(id)),
+          )
+        } else await auth.admin().finishBatch(auth.uid, batch)
+        return finish(Response.json({ batch_id: batch }))
+      }
       const git = await new Git(env, run).open()
       if (action === 'get' || action === 'thumbnail')
         return finish(

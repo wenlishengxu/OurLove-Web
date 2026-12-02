@@ -1,19 +1,8 @@
+import { pushContent, type Claim } from './notifications.ts'
+export { pushContent } from './notifications.ts'
 type Env = (key: string) => string | undefined
 type Background = (task: Promise<unknown>) => void
-type Claim = {
-  id: string
-  lease_token: string
-  recipient_user_id: string
-  kind: 'event' | 'test'
-  tree_type: 'heart' | 'mood'
-  action: string
-  score_before: number
-  score_after: number
-  event_time: string
-  retry_count: number
-}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const site = 'https://wenlishengxu.github.io/OurLove-Web/#/garden'
 class Problem extends Error {
   constructor(
     readonly status: number,
@@ -103,41 +92,6 @@ function recipientToken(env: Env, id: string) {
     return ''
   }
 }
-export function pushContent(job: Claim) {
-  if (job.kind === 'test')
-    return {
-      title: '心意花园 · 微信通知测试',
-      content: '这是一条由你主动请求的测试通知。若能看到它，说明推送通道可以使用。\n' + site,
-    }
-  const messages: Record<string, [string, string]> = {
-    water: ['你的心动树又长大了一点', '对方给你的心动树浇了一次水，心动值 +1。'],
-    leaf: ['心动树落下了一片叶子', '对方的心意发生了一点变化，心动值 -1。'],
-    rain: ['小情绪树下起了雨', '对方有一份小情绪想让你知道，情绪值 +1。'],
-    sun: ['小情绪树放晴啦', '对方的小情绪减少了一点，情绪值 -1。'],
-  }
-  const message = messages[job.action]
-  if (!message) throw Error('Invalid stored action')
-  const when = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    hour12: false,
-  }).format(new Date(job.event_time))
-  return {
-    title: message[0],
-    content:
-      message[1] +
-      '\n数值：' +
-      job.score_before +
-      ' → ' +
-      job.score_after +
-      ' / 100\n时间：' +
-      when +
-      '（北京时间）\n快来心意花园看看吧。\n' +
-      site,
-  }
-}
-
 export function makeGardenHandler(env: Env, run: typeof fetch = fetch, background?: Background) {
   return async (req: Request) => {
     const origin = req.headers.get('origin')
@@ -286,7 +240,7 @@ export function makeGardenHandler(env: Env, run: typeof fetch = fetch, backgroun
               body: JSON.stringify({
                 token,
                 ...content,
-                template: 'txt',
+                template: 'html',
                 channel: 'wechat',
                 ...(callbackUrl ? { callbackUrl } : {}),
               }),

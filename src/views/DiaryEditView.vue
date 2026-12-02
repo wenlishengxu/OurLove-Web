@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { get, save } from '@/api/records'
 import { supabase } from '@/lib/supabase'
+import { wakeNotifications } from '@/lib/notifications'
 import { useAuthStore } from '@/stores/auth'
 import { errorText, notifyError, success } from '@/lib/feedback'
 import { today } from '@/utils/dates'
@@ -104,6 +105,7 @@ async function submit(status: 'draft' | 'published') {
       if (error) throw error
       if (!data)
         throw new Error('提示：另一设备已更新或删除这篇日记。请复制当前修改，重新打开后再保存。')
+      wakeNotifications()
     } else {
       id = (await save('diaries', fields)).id
     }

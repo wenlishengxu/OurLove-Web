@@ -1,4 +1,5 @@
 import { functionsUrl, publicKey, supabase } from '@/lib/supabase'
+import { wakeNotifications } from '@/lib/notifications'
 import type { Photo } from '@/types/models'
 
 const MiB = 1024 * 1024
@@ -13,6 +14,7 @@ type PhotoQuery = {
 }
 type UploadFields = {
   id: string
+  batch_id?: string
   file: File
   thumbnail: Blob
   taken_at?: string
@@ -117,6 +119,14 @@ export async function editPhoto(
 }
 export async function deletePhoto(id: string) {
   await request('delete', {}, { id })
+  wakeNotifications()
+}
+export async function beginPhotoUploadBatch(batchId: string, photoIds: string[]) {
+  await request('begin-batch', {}, { batch_id: batchId, photo_ids: photoIds })
+}
+export async function finishPhotoUploadBatch(batchId: string) {
+  await request('finish-batch', {}, { batch_id: batchId })
+  wakeNotifications()
 }
 export async function photoBlob(id: string, original = false, signal?: AbortSignal) {
   const res = await request(original ? 'get' : 'thumbnail', { id }, undefined, signal)
@@ -234,6 +244,7 @@ export async function uploadPhoto(
   current.throwIfAborted()
   const form = new FormData()
   form.set('id', fields.id)
+  if (fields.batch_id) form.set('batch_id', fields.batch_id)
   form.set('file', fields.file)
   form.set('thumbnail', fields.thumbnail, 'thumbnail.jpg')
   if (fields.album_id) form.set('album_id', fields.album_id)

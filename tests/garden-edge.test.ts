@@ -1,4 +1,4 @@
-import { makeGardenHandler } from '../supabase/functions/garden/handler.ts'
+import { makeGardenHandler, pushContent } from '../supabase/functions/garden/handler.ts'
 const a = '00000000-0000-4000-a000-000000000001',
   b = '00000000-0000-4000-a000-000000000002'
 function assert(value: unknown, message = 'Assertion failed'): asserts value {
@@ -9,6 +9,109 @@ function eq(actual: unknown, expected: unknown) {
     throw Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`)
 }
 const response = (body: unknown, status = 200) => Response.json(body, { status })
+const gardenUrl = 'https://wenlishengxu.github.io/OurLove-Web/#/garden'
+function assertHtmlLinks(html: string) {
+  const anchors = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)]
+  eq(anchors.length, 2)
+  assert(anchors.every((anchor) => anchor[1] === gardenUrl))
+  assert(anchors[0][2].includes('进入心意花园'))
+  assert(anchors[1][2].includes('文字链接'), 'The fallback must remain a visible ordinary link')
+  assert(!/<(?:script|style|link|iframe|img|form|button)\b|\son\w+\s*=|javascript\s*:/i.test(html))
+  return anchors
+}
+function htmlText(html: string) {
+  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+}
+type NotificationJob = Parameters<typeof pushContent>[0]
+function cardJob(action = 'water', before = 35, after = 36): NotificationJob {
+  return {
+    id: '00000000-0000-4000-a000-000000000010',
+    lease_token: '00000000-0000-4000-a000-000000000011',
+    recipient_user_id: b,
+    kind: 'event',
+    tree_type: action === 'rain' || action === 'sun' ? 'mood' : 'heart',
+    action,
+    score_before: before,
+    score_after: after,
+    event_time: '2026-12-02T12:30:00Z',
+    retry_count: 1,
+  }
+}
+Deno.test(
+  'HTML cards cover four tree actions, exact score changes, progress and Beijing time',
+  () => {
+    for (const [action, tree, label, before, after, delta] of [
+      ['water', '心动树', '浇水', 35, 36, '+1'],
+      ['leaf', '心动树', '落叶', 36, 35, '-1'],
+      ['rain', '小情绪树', '下雨', 0, 1, '+1'],
+      ['sun', '小情绪树', '放晴', 1, 0, '-1'],
+    ] as const) {
+      const { title, content } = pushContent(cardJob(action, before, after)),
+        text = htmlText(content)
+      assertHtmlLinks(content)
+      assert(text.includes(title) && text.includes(tree) && text.includes(label))
+      assert(text.includes(`${before} → ${after} / 100`))
+      assert(text.includes(`成长进度：${after}%`) && text.includes(delta))
+      assert(content.includes(`aria-valuenow="${after}"`))
+      assert(text.includes('2026-12-02 20:30:00（北京时间）'))
+      // Simulate a provider removing inline styles: both actual anchors still work.
+      assertHtmlLinks(content.replace(/\sstyle="[^"]*"/gi, ''))
+    }
+    const full = pushContent(cardJob('water', 99, 100)).content
+    assert(htmlText(full).includes('成长进度：100%'))
+    const midnight = pushContent({ ...cardJob(), event_time: '2026-12-01T16:05:09Z' }).content
+    assert(htmlText(midnight).includes('2026-12-02 00:05:09（北京时间）'))
+  },
+)
+Deno.test('the HTML test notification links to the garden without inventing tree scores', () => {
+  const result = pushContent({ ...cardJob(), kind: 'test' }),
+    text = htmlText(result.content)
+  eq(result.title, '心意花园 · 微信通知测试')
+  assertHtmlLinks(result.content)
+  assert(text.includes('测试通知') && text.includes('本次测试不会改变树木数值'))
+  assert(text.includes('2026-12-02 20:30:00（北京时间）'))
+  assert(!result.content.includes('role="progressbar"') && !text.includes('/ 100'))
+})
+Deno.test(
+  'HTML content never includes private extra fields and rejects injectable stored values',
+  () => {
+    const privateJob = {
+      ...cardJob(),
+      reason: 'PRIVATE_REASON <img src=x onerror=alert(1)>',
+      diary: 'PRIVATE_DIARY',
+      real_name: 'PRIVATE_REAL_NAME',
+      token: 'PRIVATE_PUSH_TOKEN',
+      secret: 'PRIVATE_SERVER_SECRET',
+    }
+    const output = JSON.stringify(pushContent(privateJob))
+    for (const value of [
+      'PRIVATE_REASON',
+      'PRIVATE_DIARY',
+      'PRIVATE_REAL_NAME',
+      'PRIVATE_PUSH_TOKEN',
+      'PRIVATE_SERVER_SECRET',
+      '<img',
+    ])
+      assert(!output.includes(value))
+    for (const changes of [
+      { score_after: '<img src=x>' },
+      { score_after: 101 },
+      { score_before: -1 },
+      { score_after: 37 },
+      { tree_type: 'mood' },
+      { action: '<script>' },
+      { event_time: '<script>' },
+    ]) {
+      let failed = false
+      try {
+        pushContent({ ...cardJob(), ...changes } as NotificationJob)
+      } catch {
+        failed = true
+      }
+      assert(failed, 'Invalid stored content must never become notification HTML')
+    }
+  },
+)
 function fixture(modern = false) {
   const config: Record<string, string> = {
     SUPABASE_URL: 'https://garden-fixture.invalid',
@@ -145,6 +248,7 @@ function fixture(modern = false) {
           lease_token: crypto.randomUUID(),
           recipient_user_id: actor,
           kind: 'test',
+          event_time: '2026-12-02T12:30:00Z',
           status: 'pending',
           test_request_id: body.p_request_id,
         }
@@ -219,6 +323,173 @@ function fixture(modern = false) {
     )
   return { request, act, handler, flags, config, jobs, events, pushes, calls, scores }
 }
+const recordVariants = [
+  ['diary', 'diary_published', '/diaries/ENTITY'],
+  ['diary', 'diary_updated', '/diaries/ENTITY'],
+  ['diary', 'diary_removed', '/diaries'],
+  ['album', 'album_created', '/photos?album=ENTITY'],
+  ['album', 'album_removed', '/photos'],
+  ['album', 'photos_added', '/photos?album=ENTITY'],
+  ['album', 'photo_removed', '/photos'],
+  ['travel', 'travel_created', '/travels'],
+  ['travel', 'travel_updated', '/travels'],
+  ['travel', 'travel_removed', '/travels'],
+  ['message', 'message_created', '/messages'],
+  ['message', 'message_removed', '/messages'],
+  ['milestone', 'milestone_created', '/anniversaries'],
+  ['milestone', 'milestone_updated', '/anniversaries'],
+  ['milestone', 'milestone_removed', '/anniversaries'],
+  ['wish', 'wish_created', '/wishes'],
+  ['wish', 'wish_updated', '/wishes'],
+  ['wish', 'wish_completed', '/wishes'],
+  ['wish', 'wish_reopened', '/wishes'],
+  ['wish', 'wish_removed', '/wishes'],
+] as const
+function recordJob(category: string, event: string): NotificationJob {
+  return {
+    ...cardJob(),
+    kind: 'record',
+    category,
+    event_type: event,
+    entity_id: a,
+    tree_type: null,
+    action: null,
+    score_before: null,
+    score_after: null,
+    payload: {
+      count: 3,
+      album_id: a,
+      title: '一起旅行 <晴天>',
+      place: '福州 & 厦门',
+      event_date: '2026-12-02',
+      kind: 'anniversary',
+      reason: 'PRIVATE_REASON',
+      content: 'PRIVATE_BODY',
+      token: 'PRIVATE_TOKEN',
+      real_name: 'PRIVATE_NAME',
+      photo_url: 'https://private.invalid/PRIVATE_PHOTO',
+    },
+  }
+}
+Deno.test(
+  'all site event HTML cards have module-specific clickable deep links and a style-free fallback',
+  () => {
+    for (const [category, event, route] of recordVariants) {
+      const { title, content } = pushContent(recordJob(category, event))
+      const anchors = [...content.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)]
+      eq(anchors.length, 2)
+      const expected = 'https://wenlishengxu.github.io/OurLove-Web/#' + route.replace('ENTITY', a)
+      assert(anchors.every((link) => link[1] === expected))
+      assert(anchors[1][2].includes('文字链接'))
+      const text = htmlText(content)
+      assert(text.includes('OUR LOVE') && text.includes(title) && text.includes('操作者：对方'))
+      assert(text.includes('2026-12-02 20:30:00（北京时间）'))
+      assert(!content.includes('PRIVATE_') && !content.includes('private.invalid'))
+      assert(
+        !/<(?:script|style|link|iframe|img|form|button)\b|\son\w+\s*=|javascript\s*:/i.test(
+          content,
+        ),
+      )
+      const unstyled = content.replace(/\sstyle="[^"]*"/gi, '')
+      assert(unstyled.includes(`href="${expected}"`))
+      if (category === 'travel') {
+        assert(content.includes('一起旅行 &lt;晴天&gt;'))
+        assert(content.includes('福州 &amp; 厦门') && content.includes('2026-12-02'))
+      }
+      if (event === 'photos_added') assert(text.includes('本次成功共享 3 张照片'))
+    }
+    for (const event of ['milestone_created', 'milestone_updated', 'milestone_removed']) {
+      const job = recordJob('milestone', event)
+      job.payload = { kind: 'memory' }
+      assert(
+        pushContent(job).content.includes(
+          'href="https://wenlishengxu.github.io/OurLove-Web/#/timeline"',
+        ),
+      )
+    }
+    const withoutAlbum = recordJob('album', 'photos_added')
+    withoutAlbum.payload = { count: 2, album_id: null }
+    assert(
+      pushContent(withoutAlbum).content.includes(
+        'href="https://wenlishengxu.github.io/OurLove-Web/#/photos"',
+      ),
+    )
+  },
+)
+Deno.test(
+  'malformed metadata cannot inject HTML, override routing or copy unapproved private fields',
+  () => {
+    const travel = recordJob('travel', 'travel_updated')
+    travel.payload = {
+      title: '<img src=x onerror=alert(1)>',
+      place: '福州 https://private.invalid/secret',
+      event_date: '2026-12-02',
+      href: 'javascript:alert(1)',
+    }
+    const html = pushContent(travel).content
+    assert(
+      html.includes('&lt;img') &&
+        !html.includes('<img') &&
+        !html.includes('private.invalid') &&
+        !html.includes('javascript:'),
+    )
+    for (const changes of [
+      { entity_id: '------------------------------------' },
+      { entity_id: '../secret' },
+      { event_type: 'unknown' },
+      { category: 'message' },
+      { payload: { title: 'trip', place: 'city', event_date: '<script>' } },
+    ]) {
+      let failed = false
+      try {
+        pushContent({ ...recordJob('travel', 'travel_created'), ...changes })
+      } catch {
+        failed = true
+      }
+      assert(failed)
+    }
+    for (const count of [0, -1, 101, 1.5, '<script>']) {
+      let failed = false
+      try {
+        pushContent({ ...recordJob('album', 'photos_added'), payload: { count } })
+      } catch {
+        failed = true
+      }
+      assert(failed)
+    }
+  },
+)
+Deno.test(
+  'both actors drain site events through the existing worker, token mapping and HTML transport once',
+  async () => {
+    for (const [category, event] of recordVariants) {
+      const f = fixture()
+      for (const [actor, recipient] of [
+        [a, b],
+        [b, a],
+      ]) {
+        f.jobs.push({
+          ...recordJob(category, event),
+          id: crypto.randomUUID(),
+          from_user_id: actor,
+          recipient_user_id: recipient,
+          status: 'pending',
+        })
+      }
+      eq((await f.request({ operation: 'flush' }, 'a')).status, 200)
+      eq(f.pushes.length, 1)
+      eq(f.pushes[0].token, 'synthetic_token_bob_00000')
+      eq((await f.request({ operation: 'flush' }, 'b')).status, 200)
+      eq(f.pushes.length, 2)
+      eq(f.pushes[1].token, 'synthetic_token_alice_000')
+      eq((await f.request({ operation: 'flush' }, 'a')).status, 200)
+      eq(f.pushes.length, 2)
+      assert(f.pushes.every((push) => push.template === 'html' && push.channel === 'wechat'))
+      assert(!JSON.stringify(f.pushes).includes('PRIVATE_'))
+      assert(f.jobs.every((job) => job.status === 'accepted'))
+    }
+  },
+)
 Deno.test(
   'garden rejects missing JWT, anonymous/nonmember accounts, spoofed direction and multi-step input',
   async () => {
@@ -251,10 +522,13 @@ Deno.test(
     assert(
       f.pushes.every(
         (p) =>
-          p.token === 'synthetic_token_bob_00000' && p.channel === 'wechat' && p.template === 'txt',
+          p.token === 'synthetic_token_bob_00000' &&
+          p.channel === 'wechat' &&
+          p.template === 'html',
       ),
     )
     assert(f.pushes.every((p) => !JSON.stringify(p).includes('private diary-like')))
+    for (const push of f.pushes) assertHtmlLinks(String(push.content))
     assert(f.jobs.every((j) => j.status === 'accepted'))
     assert((await f.act('water', crypto.randomUUID(), 'b')).status === 200)
     assert(f.pushes.at(-1)?.token === 'synthetic_token_alice_000')
@@ -339,6 +613,8 @@ Deno.test(
     await f.request({ operation: 'test', request_id: id })
     await f.request({ operation: 'test', request_id: id })
     assert(f.pushes.length === 1 && f.pushes[0].token === 'synthetic_token_alice_000')
+    eq(f.pushes[0].template, 'html')
+    assertHtmlLinks(String(f.pushes[0].content))
     assert((await f.request({ operation: 'drain' })).status === 403)
     assert(
       (
@@ -353,18 +629,58 @@ Deno.test(
     )
   },
 )
-Deno.test('provider account limit stops later messages in the same batch without undoing events',async()=>{
-  const f=fixture();f.flags.providerCode=900
-  for(let i=0;i<2;i++)f.jobs.push({id:crypto.randomUUID(),lease_token:crypto.randomUUID(),recipient_user_id:b,from_user_id:a,kind:'event',tree_type:'heart',action:'water',score_before:i,score_after:i+1,event_time:'2026-12-02T00:00:00Z',retry_count:1,status:'pending'})
-  await f.request({operation:'flush'})
-  eq(f.pushes.length,1);eq(f.jobs[0].status,'failed');eq(f.jobs[1].status,'deferred')
-  assert(f.calls.some(c=>c.url.pathname.endsWith('/garden_pause_push')))
-})
-Deno.test('method, origin, body bounds and payload checks fail before reaching a private operation',async()=>{
-  const f=fixture()
-  const wrongOrigin=await f.request({operation:'config'},'a',{origin:'https://unknown.invalid'})
-  eq(wrongOrigin.status,403)
-  eq((await f.handler(new Request('https://garden-fixture.invalid/functions/v1/garden'))).status,405)
-  eq((await f.request({operation:'act',request_id:crypto.randomUUID(),tree_type:'heart',action:'water',reason:'x'.repeat(9000)})).status,413)
-  eq(f.events.length,0);eq(f.pushes.length,0)
-})
+Deno.test(
+  'provider account limit stops later messages in the same batch without undoing events',
+  async () => {
+    const f = fixture()
+    f.flags.providerCode = 900
+    for (let i = 0; i < 2; i++)
+      f.jobs.push({
+        id: crypto.randomUUID(),
+        lease_token: crypto.randomUUID(),
+        recipient_user_id: b,
+        from_user_id: a,
+        kind: 'event',
+        tree_type: 'heart',
+        action: 'water',
+        score_before: i,
+        score_after: i + 1,
+        event_time: '2026-12-02T00:00:00Z',
+        retry_count: 1,
+        status: 'pending',
+      })
+    await f.request({ operation: 'flush' })
+    eq(f.pushes.length, 1)
+    eq(f.jobs[0].status, 'failed')
+    eq(f.jobs[1].status, 'deferred')
+    assert(f.calls.some((c) => c.url.pathname.endsWith('/garden_pause_push')))
+  },
+)
+Deno.test(
+  'method, origin, body bounds and payload checks fail before reaching a private operation',
+  async () => {
+    const f = fixture()
+    const wrongOrigin = await f.request({ operation: 'config' }, 'a', {
+      origin: 'https://unknown.invalid',
+    })
+    eq(wrongOrigin.status, 403)
+    eq(
+      (await f.handler(new Request('https://garden-fixture.invalid/functions/v1/garden'))).status,
+      405,
+    )
+    eq(
+      (
+        await f.request({
+          operation: 'act',
+          request_id: crypto.randomUUID(),
+          tree_type: 'heart',
+          action: 'water',
+          reason: 'x'.repeat(9000),
+        })
+      ).status,
+      413,
+    )
+    eq(f.events.length, 0)
+    eq(f.pushes.length, 0)
+  },
+)

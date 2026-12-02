@@ -1,0 +1,10 @@
+{
+  "engine": "mobile WebKit",
+  "variants": 26,
+  "viewport": "390×844",
+  "navigationChecks": 52,
+  "styleStrippedFallback": "passed",
+  "network": "all target requests intercepted locally",
+  "realWeChat": false,
+  "errors": []
+}

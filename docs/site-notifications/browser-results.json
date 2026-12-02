@@ -1,0 +1,232 @@
+{
+  "engines": [
+    "Edge Chromium",
+    "mobile WebKit"
+  ],
+  "checks": [
+    "Desktop retains full-size incoming/outgoing trees and actions",
+    "375px readonly details, all four actions, score persistence, mobile navigation",
+    "2×2 cards fully above navigation at 390×844, 375×667, 412×915 and 390×664; no horizontal overflow",
+    "Both accounts see correct direction; raw score writes and spoofed recipients denied; boundaries 0/100",
+    "Independent category switches and DND persist across reload",
+    "Frontend lost-response creation retries stable UUID: one message and one event",
+    "Real diary UI draft silent, publish/edit event, shared delete event",
+    "Travel create UI and authenticated edit/delete generate exact metadata",
+    "Real browser multi-file uploader declares/finishes one round; DB receipt count 3 in one event (Git mocked)",
+    "Mock PushPlus rejection preserves committed business data and records failure; no private body/photo address leaked",
+    "Home, diaries, photos, travel map, timeline, anniversaries and wishes render"
+  ],
+  "dimensions": [
+    {
+      "name": "iphone-390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "width": 390,
+      "scroll": 390,
+      "nav": 782.75,
+      "cards": [
+        {
+          "x": 14,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 177,
+          "h": 180,
+          "value": 339.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 199,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 177,
+          "h": 180,
+          "value": 339.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 14,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 177,
+          "h": 180,
+          "value": 558.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 199,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 177,
+          "h": 180,
+          "value": 558.828125,
+          "artHeight": 88,
+          "crownFits": true
+        }
+      ]
+    },
+    {
+      "name": "iphone-375",
+      "viewport": {
+        "width": 375,
+        "height": 667
+      },
+      "width": 375,
+      "scroll": 375,
+      "nav": 605.75,
+      "cards": [
+        {
+          "x": 14,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 169.5,
+          "h": 180,
+          "value": 339.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 191.5,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 169.5,
+          "h": 180,
+          "value": 339.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 14,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 169.5,
+          "h": 180,
+          "value": 558.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 191.5,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 169.5,
+          "h": 180,
+          "value": 558.828125,
+          "artHeight": 88,
+          "crownFits": true
+        }
+      ]
+    },
+    {
+      "name": "android-412",
+      "viewport": {
+        "width": 412,
+        "height": 915
+      },
+      "width": 412,
+      "scroll": 412,
+      "nav": 856.71875,
+      "cards": [
+        {
+          "x": 14,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 188,
+          "h": 180,
+          "value": 339.84375,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 210,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 188,
+          "h": 180,
+          "value": 339.84375,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 14,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 188,
+          "h": 180,
+          "value": 558.84375,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 210,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 188,
+          "h": 180,
+          "value": 558.84375,
+          "artHeight": 88,
+          "crownFits": true
+        }
+      ]
+    },
+    {
+      "name": "iphone-browser-chrome",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "scroll": 390,
+      "nav": 602.75,
+      "cards": [
+        {
+          "x": 14,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 177,
+          "h": 180,
+          "value": 339.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 199,
+          "y": 196.203125,
+          "bottom": 376.203125,
+          "w": 177,
+          "h": 180,
+          "value": 339.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 14,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 177,
+          "h": 180,
+          "value": 558.828125,
+          "artHeight": 88,
+          "crownFits": true
+        },
+        {
+          "x": 199,
+          "y": 415.203125,
+          "bottom": 595.203125,
+          "w": 177,
+          "h": 180,
+          "value": 558.828125,
+          "artHeight": 88,
+          "crownFits": true
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "blockedExternalOrigins": [],
+  "realWeChat": false
+}

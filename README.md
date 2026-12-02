@@ -8,6 +8,8 @@
 
 心意花园有四棵独立成长的树，先展示对方对自己的评价；只能对自己发出的评价操作，每次固定 ±1。执行新增 007 迁移并部署 garden 函数即可使用，无需先配置微信 Token。见[花园更新说明](docs/GARDEN.md)、[六阶段截图](docs/GARDEN-PREVIEW.md)和[双人 PushPlus 教程](docs/PUSHPLUS.md)。
 
+已有花园升级全站微信通知和手机四树同屏时，使用新增 008 迁移，更新原 garden、photos 函数，再发布前端。原 Secrets、Cron 和接收偏好继续使用，六个新分类默认关闭。见[升级与部署说明](docs/SITE-NOTIFICATIONS.md)及[本地测试报告](docs/SITE-NOTIFICATIONS-TEST-REPORT.md)。
+
 ## 本地启动
 
 1. 安装 Node.js 24。进入 `OurLove-Web` 工程目录，运行 `npm ci`。

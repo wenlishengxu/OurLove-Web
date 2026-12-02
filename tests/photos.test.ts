@@ -43,6 +43,8 @@ function upstream() {
   const rows = new Map<string, PhotoRow>(),
     files = new Map<string, Uint8Array<ArrayBuffer>>(),
     locks = new Set<string>()
+  const batches = new Map<string, { actor: string; photos: string[]; closed: boolean }>()
+  const batchCalls: { name: string; payload: Record<string, unknown> }[] = []
   const flags = {
     uid: owner,
     member: true,
@@ -51,6 +53,7 @@ function upstream() {
     failThumbnail: false,
     failLastDelete: false,
     failFinalize: false,
+    loseReadyReply: false,
     upserts: 0,
   }
   async function fake(input: RequestInfo | URL, options: RequestInit = {}) {
@@ -72,6 +75,45 @@ function upstream() {
         locks.delete(payload.p_id)
         return ok(null)
       }
+      if (name.includes('/rpc/notification_')) {
+        batchCalls.push({ name: name.split('/').at(-1)!, payload })
+        const batch = batches.get(payload.p_batch)
+        if (name.endsWith('notification_begin_photo_batch')) {
+          if (
+            batch &&
+            (batch.actor !== payload.p_actor ||
+              JSON.stringify(batch.photos) !== JSON.stringify(payload.p_photos))
+          )
+            return ok({}, 400)
+          if (!batch)
+            batches.set(payload.p_batch, {
+              actor: payload.p_actor,
+              photos: payload.p_photos,
+              closed: false,
+            })
+        } else if (name.endsWith('notification_start_photo_upload')) {
+          if (
+            !batch ||
+            batch.actor !== payload.p_actor ||
+            batch.closed ||
+            !batch.photos.includes(payload.p_photo)
+          )
+            return ok({}, 400)
+        } else if (name.endsWith('notification_finish_photo_batch')) {
+          if (!batch || batch.actor !== payload.p_actor) return ok({}, 403)
+          batch.closed = true
+        } else if (name.endsWith('notification_delete_photo')) {
+          if (flags.failLastDelete) {
+            flags.failLastDelete = false
+            return ok({}, 503)
+          }
+          const photo = rows.get(payload.p_photo)
+          if (photo && (photo.user_id !== payload.p_actor || photo.status !== 'deleting'))
+            return ok({}, 403)
+          rows.delete(payload.p_photo)
+        } else throw new Error('Unknown notification RPC ' + name)
+        return ok(null)
+      }
       eq(name, '/rest/v1/photos')
       const key = url.searchParams.get('id')?.slice(3) ?? payload.id
       const row = rows.get(key)
@@ -86,7 +128,12 @@ function upstream() {
           return ok({}, 500)
         }
         if (!row) return ok([])
+        if (url.searchParams.get('status') === 'neq.ready' && row.status === 'ready') return ok([])
         Object.assign(row, payload)
+        if (flags.loseReadyReply && payload.status === 'ready') {
+          flags.loseReadyReply = false
+          return ok({}, 503)
+        }
         return ok([row])
       }
       if (method === 'DELETE') {
@@ -168,15 +215,62 @@ function upstream() {
       }),
     )
   }
-  function upload() {
+  function upload(batch?: string, photoId = id) {
     const form = new FormData()
-    form.set('id', id)
+    form.set('id', photoId)
+    if (batch) form.set('batch_id', batch)
     form.set('file', new File([PNG], 'picture.png', { type: 'image/png' }))
     form.set('thumbnail', new File([makeThumbnail(PNG)!], 'thumb.jpg', { type: 'image/jpeg' }))
     return call('upload', form)
   }
-  return { call, upload, rows, files, flags, cfg }
+  return { call, upload, rows, files, flags, cfg, batches, batchCalls }
 }
+
+Deno.test(
+  'lost ready response preserves the committed shared photo and retries without another batch',
+  async () => {
+    const ctx = upstream()
+    ctx.flags.loseReadyReply = true
+    eq((await ctx.upload()).status, 502)
+    eq(ctx.rows.get(id)?.status, 'ready')
+    const calls = ctx.batchCalls.length
+    eq((await ctx.upload()).status, 200)
+    eq(ctx.batchCalls.length, calls)
+    eq(ctx.flags.upserts, 2)
+  },
+)
+Deno.test(
+  'explicit upload rounds bind authenticated owner and frozen photo IDs; finishing makes no Git calls',
+  async () => {
+    const ctx = upstream(),
+      batch = crypto.randomUUID(),
+      second = crypto.randomUUID()
+    eq(
+      (
+        await ctx.call(
+          'begin-batch',
+          JSON.stringify({ batch_id: batch, photo_ids: [id, second], p_actor: partner }),
+        )
+      ).status,
+      400,
+    )
+    eq(
+      (await ctx.call('begin-batch', JSON.stringify({ batch_id: batch, photo_ids: [id, second] })))
+        .status,
+      200,
+    )
+    eq(ctx.flags.gitCalls, 0)
+    eq(ctx.batches.get(batch)?.actor, owner)
+    eq((await ctx.upload(batch)).status, 200)
+    const calls = ctx.flags.gitCalls
+    eq((await ctx.call('finish-batch', JSON.stringify({ batch_id: batch }))).status, 200)
+    eq(ctx.flags.gitCalls, calls)
+    eq((await ctx.upload(batch, second)).status, 502)
+    eq((await ctx.upload(batch)).status, 200)
+    ctx.flags.member = false
+    eq((await ctx.call('finish-batch', JSON.stringify({ batch_id: batch }))).status, 403)
+  },
+)
 
 Deno.test('PNG and WebP fixtures are decoded to dimension-bounded real JPEG thumbnails', () => {
   for (const image of [PNG, WEBP]) {

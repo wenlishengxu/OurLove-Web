@@ -133,21 +133,30 @@ export async function notificationPreferences(userId: string) {
   return data as NotificationPreferences | null
 }
 export async function saveNotificationPreferences(value: NotificationPreferences) {
-  const { data, error } = await supabase.rpc('garden_save_preferences', {
+  const { data, error } = await supabase.rpc('notification_save_preferences', {
     p_enabled: value.enabled,
     p_heart: value.heart_enabled,
     p_mood: value.mood_enabled,
+    p_diary: value.diary_enabled,
+    p_album: value.album_enabled,
+    p_travel: value.travel_enabled,
+    p_message: value.message_enabled,
+    p_milestone: value.milestone_enabled,
+    p_wish: value.wish_enabled,
     p_quiet_start: value.quiet_hours_start || null,
     p_quiet_end: value.quiet_hours_end || null,
   })
-  if (error) throw readError(error)
+  if (error) {
+    if (['42883', 'PGRST202'].includes(error.code)) throw new Error('请先执行 008 全站通知迁移。')
+    throw readError(error)
+  }
   return data as NotificationPreferences
 }
 export async function notificationHistory(page = 0) {
   const { data, count, error } = await supabase
     .from('garden_notifications')
     .select(
-      'id,event_id,recipient_user_id,kind,status,retry_count,provider_message_id,error_message,next_attempt_at,created_at,updated_at',
+      'id,event_id,site_event_id,category,recipient_user_id,kind,status,retry_count,provider_message_id,error_message,next_attempt_at,created_at,updated_at',
       { count: 'exact' },
     )
     .order('created_at', { ascending: false })

@@ -1,5 +1,7 @@
 # 功能测试报告
 
+最新的全站微信通知、008 兼容迁移和手机四树同屏检查见 [SITE-NOTIFICATIONS-TEST-REPORT.md](SITE-NOTIFICATIONS-TEST-REPORT.md)。以下保留前期记录。
+
 2026-12-02 新增心意花园的独立检查、模拟推送及浏览器验收，详见 [GARDEN-TEST-REPORT.md](GARDEN-TEST-REPORT.md)。下文保留前期功能的验证记录。
 
 验证日期为 2026-12-01。浏览器测试用合成账号、记录及图片，照片函数测试用本地替身模拟 Supabase Auth、数据库接口和 GitHub REST API。数据库权限由本地运行的 PostgreSQL（PGlite）实际执行。

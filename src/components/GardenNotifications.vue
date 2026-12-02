@@ -20,6 +20,12 @@ const form = reactive({
   enabled: false,
   heart_enabled: true,
   mood_enabled: true,
+  diary_enabled: false,
+  album_enabled: false,
+  travel_enabled: false,
+  message_enabled: false,
+  milestone_enabled: false,
+  wish_enabled: false,
   quiet: false,
   start: '22:00',
   end: '08:00',
@@ -36,6 +42,24 @@ const config = ref<{ configured: boolean; callbacks: boolean } | null>(null),
   count = ref(0),
   page = ref(0)
 const pages = computed(() => Math.max(1, Math.ceil(count.value / 10)))
+const additionalCategories = [
+  { key: 'diary_enabled', label: '日记通知' },
+  { key: 'album_enabled', label: '相册通知' },
+  { key: 'travel_enabled', label: '旅行通知' },
+  { key: 'message_enabled', label: '留言通知' },
+  { key: 'milestone_enabled', label: '纪念日及时间轴通知' },
+  { key: 'wish_enabled', label: '心愿通知' },
+] as const
+const categoryLabels: Record<string, string> = {
+  heart: '心动树',
+  mood: '小情绪树',
+  diary: '日记',
+  album: '相册',
+  travel: '旅行',
+  message: '留言',
+  milestone: '纪念日及时间轴',
+  wish: '心愿',
+}
 const statusLabels: Record<NotificationStatus, string> = {
   pending: '等待发送',
   sending: '正在请求推送服务',
@@ -75,6 +99,12 @@ async function load() {
         enabled: prefs.enabled,
         heart_enabled: prefs.heart_enabled,
         mood_enabled: prefs.mood_enabled,
+        diary_enabled: prefs.diary_enabled ?? false,
+        album_enabled: prefs.album_enabled ?? false,
+        travel_enabled: prefs.travel_enabled ?? false,
+        message_enabled: prefs.message_enabled ?? false,
+        milestone_enabled: prefs.milestone_enabled ?? false,
+        wish_enabled: prefs.wish_enabled ?? false,
         quiet: !!prefs.quiet_hours_start,
         start: prefs.quiet_hours_start?.slice(0, 5) || '22:00',
         end: prefs.quiet_hours_end?.slice(0, 5) || '08:00',
@@ -99,6 +129,12 @@ async function save() {
       enabled: form.enabled,
       heart_enabled: form.heart_enabled,
       mood_enabled: form.mood_enabled,
+      diary_enabled: form.diary_enabled,
+      album_enabled: form.album_enabled,
+      travel_enabled: form.travel_enabled,
+      message_enabled: form.message_enabled,
+      milestone_enabled: form.milestone_enabled,
+      wish_enabled: form.wish_enabled,
       quiet_hours_start: form.quiet ? form.start : null,
       quiet_hours_end: form.quiet ? form.end : null,
       updated_at: '',
@@ -172,6 +208,10 @@ onMounted(load)
             type="checkbox"
             :disabled="saving || testing"
           />小情绪树变化</label
+        ><label v-for="category in additionalCategories" :key="category.key"
+          ><input v-model="form[category.key]" type="checkbox" :disabled="saving || testing" />{{
+            category.label
+          }}</label
         ><label
           ><input
             v-model="form.quiet"
@@ -193,7 +233,9 @@ onMounted(load)
       </div>
       <small v-if="form.quiet"
         >使用北京时间（UTC+8），支持跨夜。免打扰中的心意通知会延后发送。</small
-      ><small>通知只包含操作、数值、时间和网站链接，不包含评价原因、日记或其他私人内容。</small>
+      ><small
+        >通知不包含日记正文、照片地址或评价原因。旅行通知包含标题、地点和日期；新增分类需分别开启。</small
+      >
       <p v-if="error" class="notice error" role="alert">
         {{ error }}
         <button v-if="!testing" type="button" class="link-btn" @click="load">重新读取</button>
@@ -228,8 +270,12 @@ onMounted(load)
         <div>
           <span class="notification-state" :class="row.status">{{ statusLabels[row.status] }}</span
           ><small
-            >{{ row.kind === 'test' ? '本账号测试通知' : '收到的花园通知' }} ·
-            {{ gardenTime(row.created_at) }}</small
+            >{{
+              row.kind === 'test'
+                ? '本账号测试通知'
+                : (categoryLabels[row.category || ''] || '花园') + '通知'
+            }}
+            · {{ gardenTime(row.created_at) }}</small
           >
         </div>
         <p v-if="row.error_message">{{ row.error_message }}</p>

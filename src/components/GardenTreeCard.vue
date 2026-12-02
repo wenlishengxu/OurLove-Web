@@ -10,7 +10,7 @@ const props = defineProps<{
   latest?: GardenEvent
   effect?: { id: string; action: GardenAction }
 }>()
-defineEmits<{ act: [tree: GardenTree, action: GardenAction] }>()
+defineEmits<{ act: [tree: GardenTree, action: GardenAction]; details: [tree: GardenTree] }>()
 const stage = computed(() => growthStage(props.tree.score))
 const actions = computed<GardenAction[]>(() =>
   props.tree.tree_type === 'heart' ? ['water', 'leaf'] : ['rain', 'sun'],
@@ -23,6 +23,15 @@ const actions = computed<GardenAction[]>(() =>
     :data-direction="editable ? 'outgoing' : 'incoming'"
     :data-tree="tree.tree_type"
   >
+    <button
+      type="button"
+      class="mobile-tree-details"
+      :aria-label="`${editable ? '照料' : '查看'}${treeName(tree.tree_type)}${editable ? '' : '详情'}`"
+      :disabled="busy"
+      @click="$emit('details', tree)"
+    >
+      <span>{{ editable ? '点按照料' : '只读 · 详情' }}</span>
+    </button>
     <header>
       <div>
         <p class="tree-eyebrow">
@@ -75,12 +84,16 @@ const actions = computed<GardenAction[]>(() =>
 </template>
 <style scoped>
 .garden-tree-card {
+  position: relative;
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 20px;
   padding: 25px 26px 22px;
   background: linear-gradient(160deg, #fffdf9, #fcf7f2);
   box-shadow: 0 8px 35px #74513d05;
+}
+.mobile-tree-details {
+  display: none;
 }
 .garden-tree-card.mood {
   background: linear-gradient(160deg, #fffdfb, #f2f5f5);
@@ -208,19 +221,79 @@ progress::-moz-progress-bar {
   margin-top: 10px;
   text-align: center;
 }
-@media (max-width: 600px) {
+@media (max-width: 700px) {
   .garden-tree-card {
-    padding: 21px 20px 19px;
+    padding: 10px 10px 26px;
+    min-height: 180px;
+    border-radius: 14px;
   }
-  .tree-eyebrow {
-    font-size: 0.875rem;
+  .tree-eyebrow,
+  .growth-note,
+  .tree-last,
+  .tree-actions,
+  .tree-readonly,
+  .tree-boundary,
+  .tree-score > span {
+    display: none;
+  }
+  header {
+    gap: 4px;
+    min-height: 20px;
   }
   h3 {
-    font-size: 1.45rem;
+    font-size: 0.9rem;
+    line-height: 1.3;
+    margin: 0;
+    white-space: nowrap;
   }
-  .growth-note span {
+  .growth-tag {
+    font-size: 0.75rem;
+    padding: 1px 5px;
+    line-height: 1.3;
+  }
+  :deep(.garden-art) {
+    height: 88px;
+    width: 100%;
+  }
+  .tree-score {
+    justify-content: center;
+    margin: 0;
+    line-height: 1.1;
+  }
+  .tree-score strong {
+    font-size: 1.4rem;
+    line-height: 1.1;
+  }
+  .tree-score div > span {
+    font-size: 0.75rem;
+  }
+  progress {
+    height: 4px;
+    margin: 5px 0 0;
+  }
+  .mobile-tree-details {
     display: block;
-    margin-top: 4px;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    z-index: 1;
+    padding: 0;
+    color: var(--muted);
+  }
+  .mobile-tree-details span {
+    position: absolute;
+    bottom: 7px;
+    right: 10px;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .mobile-tree-details:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -19,6 +19,7 @@ export interface PhotoRow {
   caption: string
   taken_at: string | null
   album_id: string | null
+  notification_batch_id?: string | null
   created_at?: string
 }
 export interface TreeEntry {
@@ -90,6 +91,36 @@ export class Database {
     })
     requireValue(response[0], 409, '记录已发生变化，请刷新后重试。')
     return response[0]
+  }
+  async notificationRpc(name: string, args: object) {
+    await this.call('rpc/' + name, { method: 'POST', body: JSON.stringify(args) })
+  }
+  beginBatch(actor: string, batch: string, photos: string[]) {
+    return this.notificationRpc('notification_begin_photo_batch', {
+      p_actor: actor,
+      p_batch: batch,
+      p_photos: photos,
+    })
+  }
+  startUpload(actor: string, batch: string, photo: string) {
+    return this.notificationRpc('notification_start_photo_upload', {
+      p_actor: actor,
+      p_batch: batch,
+      p_photo: photo,
+    })
+  }
+  finishBatch(actor: string, batch: string) {
+    return this.notificationRpc('notification_finish_photo_batch', {
+      p_actor: actor,
+      p_batch: batch,
+    })
+  }
+  async markUploadError(id: string) {
+    await this.call(
+      'photos',
+      { method: 'PATCH', body: JSON.stringify({ status: 'error' }) },
+      new URLSearchParams({ id: 'eq.' + uuid(id), status: 'neq.ready' }),
+    )
   }
   async locked<T>(id: string, fn: () => Promise<T>) {
     const token = crypto.randomUUID()

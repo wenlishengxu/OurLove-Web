@@ -41,6 +41,12 @@ export interface NotificationPreferences {
   enabled: boolean
   heart_enabled: boolean
   mood_enabled: boolean
+  diary_enabled: boolean
+  album_enabled: boolean
+  travel_enabled: boolean
+  message_enabled: boolean
+  milestone_enabled: boolean
+  wish_enabled: boolean
   quiet_hours_start: string | null
   quiet_hours_end: string | null
   updated_at: string
@@ -58,7 +64,9 @@ export interface GardenNotification {
   id: string
   event_id: string | null
   recipient_user_id: string
-  kind: 'event' | 'test'
+  kind: 'event' | 'test' | 'record'
+  site_event_id?: string | null
+  category?: string
   status: NotificationStatus
   retry_count: number
   provider_message_id: string | null

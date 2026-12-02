@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSpaceStore } from '@/stores/space'
 import {
@@ -10,7 +10,14 @@ import {
   latestTreeEvents,
   recentGardenEvents,
 } from '@/api/garden'
-import { actionAllowed, actionDelta, actionName, gardenTime, treeName } from '@/utils/garden'
+import {
+  actionAllowed,
+  actionDelta,
+  actionName,
+  gardenTime,
+  growthStage,
+  treeName,
+} from '@/utils/garden'
 import { errorText, success } from '@/lib/feedback'
 import GardenTreeCard from '@/components/GardenTreeCard.vue'
 import AppModal from '@/components/AppModal.vue'
@@ -47,6 +54,22 @@ const outgoing = computed(() =>
   ),
 )
 const pages = computed(() => Math.max(1, Math.ceil(count.value / 20)))
+const detailId = ref('')
+const detailTree = computed(() => trees.value.find((tree) => tree.id === detailId.value))
+const detailEditable = computed(() => detailTree.value?.from_user_id === auth.user?.id)
+const detailActions = computed<GardenAction[]>(() =>
+  detailTree.value?.tree_type === 'heart' ? ['water', 'leaf'] : ['rain', 'sun'],
+)
+function showDetails(tree: GardenTree) {
+  if (!busy.value && !intent.value) detailId.value = tree.id
+}
+async function actFromDetails(action: GardenAction) {
+  const tree = detailTree.value
+  if (!tree || !detailEditable.value) return
+  detailId.value = ''
+  await nextTick()
+  start(tree, action)
+}
 const pendingKey = () => `ourlove:garden:${auth.user?.id}`
 const matchingLatest = (tree: GardenTree) =>
   latest.value.find(
@@ -227,6 +250,7 @@ onBeforeUnmount(() => {
             <h2 id="received-title">对方眼中的我</h2>
             <p>这是对方送给你的心意，只能由对方照料。</p>
           </div>
+          <span class="garden-mobile-role">只读 · 对方照料</span>
           <div v-if="partner" class="garden-person">
             <span class="avatar"
               ><PhotoImage
@@ -243,24 +267,25 @@ onBeforeUnmount(() => {
             :key="tree.id"
             :tree="tree"
             :latest="matchingLatest(tree)"
+            @details="showDetails"
           />
         </div>
-        <div class="received-notes">
-          <h3>最近收到的心意</h3>
-          <p v-if="!received.length" class="muted">还没有新的心意动态，小树正安静地等着。</p>
-          <article v-for="event in received" :key="event.id">
-            <span class="received-sprig" aria-hidden="true">❧</span>
-            <div>
-              <p>
-                {{ space.name(event.from_user_id) }} 的心意 · {{ treeName(event.tree_type)
-                }}{{ actionName(event.action) }} · {{ event.score_before }} →
-                {{ event.score_after }}
-              </p>
-              <small>{{ gardenTime(event.created_at) }}</small>
-              <p v-if="event.reason" class="received-reason">{{ event.reason }}</p>
-            </div>
-          </article>
-        </div>
+      </section>
+      <section class="received-notes" aria-label="最近收到的心意">
+        <h3>最近收到的心意</h3>
+        <p v-if="!received.length" class="muted">还没有新的心意动态，小树正安静地等着。</p>
+        <article v-for="event in received" :key="event.id">
+          <span class="received-sprig" aria-hidden="true">❧</span>
+          <div>
+            <p>
+              {{ space.name(event.from_user_id) }} 的心意 · {{ treeName(event.tree_type)
+              }}{{ actionName(event.action) }} · {{ event.score_before }} →
+              {{ event.score_after }}
+            </p>
+            <small>{{ gardenTime(event.created_at) }}</small>
+            <p v-if="event.reason" class="received-reason">{{ event.reason }}</p>
+          </div>
+        </article>
       </section>
       <section class="garden-section outgoing-section" aria-labelledby="outgoing-title">
         <header class="garden-section-head">
@@ -269,6 +294,7 @@ onBeforeUnmount(() => {
             <h2 id="outgoing-title">我眼中的对方</h2>
             <p>送给 {{ partner?.nickname || '对方' }} 的心意。每次照料，只变化 1 分。</p>
           </div>
+          <span class="garden-mobile-role">由我照料 · 每次 ±1</span>
           <span class="garden-soft-label">用一点点行动，认真回应</span>
         </header>
         <div class="garden-pair">
@@ -281,6 +307,7 @@ onBeforeUnmount(() => {
             :latest="matchingLatest(tree)"
             :effect="effects[tree.id]"
             @act="start"
+            @details="showDetails"
           />
         </div>
       </section>
@@ -381,6 +408,52 @@ onBeforeUnmount(() => {
       </section>
     </template>
     <AppModal
+      :open="!!detailTree"
+      :title="detailTree ? treeName(detailTree.tree_type) : '小树详情'"
+      @close="detailId = ''"
+    >
+      <div v-if="detailTree" class="stack garden-tree-detail">
+        <p>
+          {{
+            detailEditable
+              ? `我送给 ${partner?.nickname || '对方'} 的心意`
+              : `${partner?.nickname || '对方'} 送给我的心意`
+          }}
+        </p>
+        <p class="detail-score">
+          <strong>{{ detailTree.score }}</strong> / 100 · {{ growthStage(detailTree.score).name }}
+        </p>
+        <progress :value="detailTree.score" max="100" aria-label="成长进度" />
+        <p>{{ growthStage(detailTree.score).note }}</p>
+        <div v-if="matchingLatest(detailTree)" class="tree-detail-latest">
+          <time :datetime="matchingLatest(detailTree)!.created_at">{{
+            gardenTime(matchingLatest(detailTree)!.created_at)
+          }}</time>
+          <p>{{ matchingLatest(detailTree)!.reason || '这次心意，没有附上文字。' }}</p>
+        </div>
+        <p v-else class="muted">还没有心意记录，等一次用心的照料。</p>
+        <div v-if="detailEditable" class="detail-actions">
+          <button
+            v-for="action in detailActions"
+            :key="action"
+            type="button"
+            class="btn"
+            :class="{ secondary: actionDelta(action) < 0 }"
+            :disabled="
+              busy ||
+              !!intent ||
+              detailTree.score + actionDelta(action) < 0 ||
+              detailTree.score + actionDelta(action) > 100
+            "
+            @click="actFromDetails(action)"
+          >
+            {{ actionName(action) }} {{ actionDelta(action) > 0 ? '+1' : '−1' }}
+          </button>
+        </div>
+        <p v-else class="muted">这是对方送给你的心意，只能由对方照料。</p>
+      </div>
+    </AppModal>
+    <AppModal
       :open="!!intent"
       :title="
         intent
@@ -455,6 +528,12 @@ onBeforeUnmount(() => {
 .garden-section {
   margin-bottom: 48px;
 }
+.incoming-section {
+  margin-bottom: 0;
+}
+.garden-mobile-role {
+  display: none;
+}
 .garden-section-head {
   display: flex;
   align-items: center;
@@ -496,6 +575,7 @@ onBeforeUnmount(() => {
 }
 .received-notes {
   padding: 24px 3px 0;
+  margin-bottom: 48px;
 }
 .received-notes h3 {
   font-size: 1rem;
@@ -620,35 +700,99 @@ onBeforeUnmount(() => {
 .garden-action-form {
   margin-top: 20px;
 }
+.garden-tree-detail {
+  margin-top: 20px;
+}
+.garden-tree-detail p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.detail-score strong {
+  font-size: 2rem;
+  color: var(--accent);
+}
+.detail-actions {
+  display: flex;
+  gap: 12px;
+}
+.detail-actions .btn {
+  flex: 1;
+  min-height: 44px;
+}
+.tree-detail-latest {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.tree-detail-latest p {
+  white-space: pre-wrap;
+  margin-top: 8px;
+}
 @media (max-width: 700px) {
+  .garden-page {
+    display: flex;
+    flex-direction: column;
+  }
   .garden-hero {
-    padding: 8px 0 30px;
+    padding: 0 0 8px;
     gap: 12px;
   }
+  .garden-hero h1 {
+    font-size: 1.6rem;
+    margin: 0;
+  }
+  .garden-hero p {
+    display: none;
+  }
   .garden-hero .btn {
-    padding: 10px 13px;
-    font-size: 0.875rem;
+    padding: 7px 10px;
+    min-height: 36px;
+    font-size: 0.8rem;
   }
-  .garden-section-head {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 14px;
+  .garden-section > .garden-section-head {
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    min-height: 23px;
   }
-  .garden-section-head h2 {
-    font-size: 1.5rem;
+  .garden-section > .garden-section-head h2 {
+    font-size: 1rem;
+    margin: 0;
   }
+  .garden-section > .garden-section-head p,
   .garden-person {
-    max-width: 100%;
+    display: none;
+  }
+  .garden-mobile-role {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
   }
   .garden-pair {
-    grid-template-columns: 1fr;
-    gap: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   .garden-soft-label {
     display: none;
   }
   .garden-section {
-    margin-bottom: 34px;
+    margin-bottom: 8px;
+  }
+  .incoming-section {
+    order: 1;
+  }
+  .outgoing-section {
+    order: 2;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .received-notes {
+    order: 3;
+    padding-top: 16px;
+    margin-bottom: 24px;
+  }
+  .garden-history {
+    order: 4;
   }
   .garden-history {
     padding: 21px 18px;
